@@ -175,7 +175,7 @@ notes:
 | `scope_config` | 读取或设置 root；设置时通过 configEditor 持久化到 profile 配置 |
 | `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
 
-`card_update` 的 `depends-on` 字段是依赖边的唯一写入口。`card_split` 必须保持无环、无悬空边，并把下游依赖重定向到新卡；无法保持时拒绝操作。
+依赖边通过 `card_create` / `card_update` 的 `depends-on` 字段维护；`card_split` 会重定向下游边并保持无环、无悬空。
 
 ## 人的干预
 
@@ -269,7 +269,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 - DSH 0.2.2-rc.1 及以上的 desktop profile。
 - better-sidebar 0.31.x 为可选依赖；通过 `features` 列表判断能力，不硬编码版本。
 - 纯本地运行，不联网，不存凭据。
-- 无额外 Node 运行时依赖；插件以普通 JavaScript 交付。
+- 运行时依赖仅 `yaml` 解析库；插件以普通 JavaScript 交付，无构建步骤。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
 - 卸载插件后，root 下的文件保持可读；插件不删除用户数据。
 - 1000 张卡片以内，列表、依赖视图与 `scope_doctor` 保持可用。
