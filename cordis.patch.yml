@@ -1,0 +1,6 @@
+- insert:
+    - id: scope-graph
+      name: dsh-scope-graph
+      config:
+        root: ''
+        conventions: true

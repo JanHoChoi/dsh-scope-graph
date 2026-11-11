@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scope Graph",
+    "description": "用 YAML 文件跨会话管理 scope、卡片与 notes。"
+  }
+}
