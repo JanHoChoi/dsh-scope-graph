@@ -11,6 +11,7 @@ import {
   createScope,
   doctor,
   listCards,
+  readCard,
   readScope,
   readState,
   readYamlFile,
@@ -196,4 +197,12 @@ test('updates a note owned by the same target', () => withRoot(async root => {
   const { scope } = await readScope(root, 'demo')
   assert.deepEqual(scope.notes, [{ summary: '更新', file: 'decision.md' }])
   assert.equal(await readFile(join(root, 'scopes/demo/notes/decision.md'), 'utf8'), 'v2')
+}))
+
+test('card reads stay plain JSON for tool output', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await createCard(root, 'demo', { id: 'a', title: 'A' })
+  const { card } = await readCard(root, 'demo', 'a')
+  assert.equal(Object.getOwnPropertySymbols(card).length, 0)
+  assert.deepEqual(JSON.parse(JSON.stringify(card)), card)
 }))
