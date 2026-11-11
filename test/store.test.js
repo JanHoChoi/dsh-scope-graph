@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runAction } from '../lib/actions.js'
 import {
   archiveCard,
   archiveScope,
@@ -11,9 +12,11 @@ import {
   doctor,
   listCards,
   readScope,
+  readYamlFile,
   splitCard,
   updateCard,
   writeNote,
+  writeYamlFile,
 } from '../lib/store.js'
 
 async function withRoot(fn) {
@@ -105,4 +108,26 @@ test('splits a card and redirects downstream dependencies', () => withRoot(async
   assert.equal(cards.find(card => card.id === 'a').state, 'dropped')
   const report = await doctor(root)
   assert.deepEqual(report.errors, [])
+}))
+
+test('rejects a write after external modification', () => withRoot(async root => {
+  const file = join(root, 'doc.yaml')
+  await writeFile(file, 'version: 1\nid: first\n')
+  const doc = await readYamlFile(file)
+  await writeFile(file, 'version: 1\nid: changed\n')
+  doc.id = 'mine'
+  await assert.rejects(
+    () => writeYamlFile(file, doc),
+    error => error.code === 'conflict',
+  )
+  assert.equal(await readFile(file, 'utf8'), 'version: 1\nid: changed\n')
+}))
+
+test('dispatches UI actions through runAction', () => withRoot(async root => {
+  await runAction(root, { action: 'scope_create', id: 'ui', title: 'UI' })
+  await runAction(root, { action: 'card_create', scope: 'ui', id: 'a', title: 'A' })
+  await runAction(root, { action: 'card_update', scope: 'ui', card: 'a', state: 'done' })
+  await runAction(root, { action: 'card_archive', scope: 'ui', card: 'a' })
+  const cards = await listCards(root, 'ui')
+  assert.equal(cards[0].state, 'archived')
 }))

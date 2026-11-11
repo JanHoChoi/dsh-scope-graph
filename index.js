@@ -1,5 +1,9 @@
+import { stat } from 'node:fs/promises'
+import { watch } from 'node:fs'
+import { resolve } from 'node:path'
 import { createTools } from './lib/tools.js'
-import { readState, rootOf } from './lib/store.js'
+import { runAction } from './lib/actions.js'
+import { ScopeGraphError, doctor, readState, rootOf } from './lib/store.js'
 
 export const inject = ['tools', 'systemPrompt']
 
@@ -29,6 +33,35 @@ function json(res, status, body) {
   res.end(JSON.stringify(body))
 }
 
+function readBody(req) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    let data = ''
+    req.on('data', chunk => {
+      data += chunk
+      if (data.length > 1_000_000) {
+        rejectPromise(Object.assign(new Error('请求体过大'), { code: 'body-too-large' }))
+        req.destroy()
+      }
+    })
+    req.on('end', () => {
+      try {
+        resolvePromise(data === '' ? {} : JSON.parse(data))
+      } catch (error) {
+        rejectPromise(Object.assign(new Error(`JSON 解析失败：${error.message}`), { code: 'invalid-json' }))
+      }
+    })
+    req.on('error', rejectPromise)
+  })
+}
+
+function failure(res, error) {
+  if (error instanceof ScopeGraphError || typeof error?.code === 'string') {
+    json(res, 400, { ok: false, code: error.code, message: String(error.message ?? error) })
+    return
+  }
+  json(res, 500, { ok: false, code: 'internal', message: String(error?.message ?? error) })
+}
+
 export function apply(ctx, config = {}) {
   const state = {
     root: rootOf(config),
@@ -54,26 +87,143 @@ export function apply(ctx, config = {}) {
   }))
 
   ctx.inject(['webServer'], webContext => {
-    const dispose = webContext.webServer.register({
-      kind: 'exact',
-      path: '/scope-graph/api/state',
-      async handler(req, res) {
-        if (req.method !== 'GET') {
-          json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 GET' })
-          return
-        }
-        const root = state.getRoot()
-        if (root === undefined) {
-          json(res, 200, { ok: false, code: 'root-missing', message: '尚未配置 root 目录' })
-          return
-        }
-        try {
-          json(res, 200, { ok: true, ...(await readState(root)) })
-        } catch (error) {
-          json(res, 500, { ok: false, code: 'internal', message: String(error?.message ?? error) })
-        }
+    const routes = [
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/state',
+        async handler(req, res) {
+          if (req.method !== 'GET') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 GET' })
+            return
+          }
+          const root = state.getRoot()
+          if (root === undefined) {
+            json(res, 200, { ok: false, code: 'root-missing', message: '尚未配置 root 目录' })
+            return
+          }
+          try {
+            json(res, 200, { ok: true, ...(await readState(root)) })
+          } catch (error) {
+            failure(res, error)
+          }
+        },
       },
-    })
-    ctx.effect(() => dispose)
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/doctor',
+        async handler(req, res) {
+          if (req.method !== 'GET') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 GET' })
+            return
+          }
+          const root = state.getRoot()
+          if (root === undefined) {
+            json(res, 200, { ok: false, code: 'root-missing', message: '尚未配置 root 目录' })
+            return
+          }
+          try {
+            json(res, 200, { ok: true, ...(await doctor(root)) })
+          } catch (error) {
+            failure(res, error)
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/action',
+        async handler(req, res) {
+          if (req.method !== 'POST') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 POST' })
+            return
+          }
+          const root = state.getRoot()
+          if (root === undefined) {
+            json(res, 400, { ok: false, code: 'root-missing', message: '尚未配置 root 目录' })
+            return
+          }
+          try {
+            const body = await readBody(req)
+            json(res, 200, { ok: true, ...(await runAction(root, body)) })
+          } catch (error) {
+            failure(res, error)
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/events',
+        async handler(req, res) {
+          if (req.method !== 'GET') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 GET' })
+            return
+          }
+          res.writeHead(200, {
+            'content-type': 'text/event-stream; charset=utf-8',
+            'cache-control': 'no-store',
+            'connection': 'keep-alive',
+          })
+          res.write(': connected\n\n')
+          const root = state.getRoot()
+          let watcher
+          let debounce
+          const ping = setInterval(() => res.write(': ping\n\n'), 25_000)
+          const close = () => {
+            clearInterval(ping)
+            clearTimeout(debounce)
+            watcher?.close()
+            res.end()
+          }
+          req.on('close', close)
+          if (root !== undefined) {
+            try {
+              watcher = watch(root, { recursive: true }, () => {
+                clearTimeout(debounce)
+                debounce = setTimeout(() => res.write('data: changed\n\n'), 150)
+              })
+            } catch {
+              // 文件监听不可用时，客户端仍保留轮询。
+            }
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/root',
+        async handler(req, res) {
+          if (req.method !== 'POST') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 POST' })
+            return
+          }
+          const editor = ctx.get('configEditor')
+          const entry = ctx.fiber?.entry
+          if (editor === undefined || entry === undefined) {
+            json(res, 500, { ok: false, code: 'config-unavailable', message: '当前 profile 无法保存配置' })
+            return
+          }
+          try {
+            const body = await readBody(req)
+            const root = typeof body.root === 'string' ? body.root.trim() : ''
+            if (root === '') {
+              json(res, 400, { ok: false, code: 'invalid-input', message: 'root 不能为空' })
+              return
+            }
+            const resolved = resolve(root)
+            const info = await stat(resolved)
+            if (!info.isDirectory()) {
+              json(res, 400, { ok: false, code: 'invalid-input', message: 'root 必须是目录' })
+              return
+            }
+            await editor.edit(entry, current => ({ ...current, root: resolved }))
+            state.setRoot(resolved)
+            json(res, 200, { ok: true, root: resolved })
+          } catch (error) {
+            failure(res, error)
+          }
+        },
+      },
+    ]
+    for (const route of routes) {
+      ctx.effect(() => webContext.webServer.register(route))
+    }
   })
 }
