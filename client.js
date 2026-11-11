@@ -505,18 +505,20 @@ window.__ModuleLoader__.load({
     ))
 
     return {
-      inject: ['betterSidebar'],
+      inject: [],
       apply(ctx) {
-        if (ctx.betterSidebar === undefined) return
-        ctx.effect(() => ctx.betterSidebar.registerTab({
-          id: 'scope-graph:board',
-          title: 'Scope',
-          description: 'Scope 与卡片图',
-          order: 60,
-          single: true,
-          icon,
-          component: ScopeBoard,
-        }))
+        ctx.inject(['betterSidebar'], scoped => {
+          if (scoped.betterSidebar === undefined) return
+          scoped.effect(() => scoped.betterSidebar.registerTab({
+            id: 'scope-graph:board',
+            title: 'Scope',
+            description: 'Scope 与卡片图',
+            order: 60,
+            single: true,
+            icon,
+            component: ScopeBoard,
+          }))
+        })
       },
     }
   },

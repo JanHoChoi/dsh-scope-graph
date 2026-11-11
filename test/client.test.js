@@ -25,10 +25,10 @@ test('registers the Scope tab on the better-sidebar service', async () => {
     if (name === 'react') return reactStub
     throw new Error(`unexpected module: ${name}`)
   })
-  assert.deepEqual(plugin.inject, ['betterSidebar'])
+  assert.deepEqual(plugin.inject, [])
 
   const tabs = []
-  const ctx = {
+  const scoped = {
     effect(fn) {
       fn()
       return () => {}
@@ -40,6 +40,12 @@ test('registers the Scope tab on the better-sidebar service', async () => {
       },
     },
   }
+  const ctx = {
+    inject(services, callback) {
+      assert.deepEqual(services, ['betterSidebar'])
+      callback(scoped)
+    },
+  }
   plugin.apply(ctx)
 
   assert.equal(tabs.length, 1)
@@ -47,6 +53,13 @@ test('registers the Scope tab on the better-sidebar service', async () => {
   assert.equal(tabs[0].title, 'Scope')
   assert.equal(tabs[0].single, true)
   assert.equal(typeof tabs[0].component, 'function')
+})
+
+test('stays inactive when better-sidebar is unavailable', async () => {
+  const loaded = await loadClientModule()
+  const reactStub = { createElement: () => ({}), useEffect: () => {}, useState: () => [null, () => {}] }
+  const plugin = loaded.factory(name => (name === 'react' ? reactStub : (() => { throw new Error(name) })()))
+  plugin.apply({ inject(_services, callback) { callback({}) } })
 })
 
 test('declares the web client manifest', async () => {
