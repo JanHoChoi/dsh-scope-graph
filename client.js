@@ -508,8 +508,8 @@ window.__ModuleLoader__.load({
       inject: [],
       apply(ctx) {
         ctx.inject(['betterSidebar'], scoped => {
-          if (scoped.betterSidebar === undefined) return
-          scoped.effect(() => scoped.betterSidebar.registerTab({
+          if (scoped.betterSidebar === undefined) return undefined
+          return scoped.effect(() => scoped.betterSidebar.registerTab({
             id: 'scope-graph:board',
             title: 'Scope',
             description: 'Scope 与卡片图',
