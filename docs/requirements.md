@@ -267,7 +267,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 ## 运行环境与兼容
 
 - DSH 0.2.2-rc.1 及以上的 desktop profile。
-- better-sidebar 0.31.x 为可选依赖；通过 `features` 列表判断能力，不硬编码版本。
+- better-sidebar 为可选依赖；注册前检测 `registerTab` 是否存在，不硬编码版本。
 - 纯本地运行，不联网，不存凭据。
 - 运行时依赖仅 `yaml` 解析库；插件以普通 JavaScript 交付，无构建步骤。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
@@ -288,6 +288,3 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 ## 待定
 
 - npm 包发布信息与发布流程。
-- 图标、展示名与本地化文案。
-- 标签页的视觉设计（v1 先列表与依赖层级）。
-- `GUIDE.md` 的最终措辞与是否需要更多 topic。
