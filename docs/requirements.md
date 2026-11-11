@@ -1,0 +1,291 @@
+# dsh-scope-graph 需求（冻结版）
+
+本文件冻结 dsh-scope-graph 的需求。它定义插件要交付的当前行为与结构约束，不定义实现细节与视觉设计。数据布局、文件格式、状态、工具与静态约定段以本文件为唯一事实源；后续改动先改本文件。
+
+## 定位
+
+dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设置中配置的 `root` 目录提供跨会话的 scope 与卡片管理。
+
+人通过 better-sidebar 的标签页浏览 scope、卡片与 notes，回忆“现在做到哪、下一步是什么”；agent 通过工具读写同一批 YAML 与 Markdown 文件。插件不保存会话副本，不注入 scope 内容，不使用 inbox 或 gate 之类的中间机制。
+
+## 非目标
+
+以下能力永久不做，也不是 v1 之后的计划：
+
+- 多人协作与远程共享。
+- 自动拆卡、自动写验收标准。
+- 自动执行或定时执行卡片。
+- 跨工作区统一图。
+- 跨 scope 依赖。
+- 与 DSH 的 goal、todo 集成或互相替代。它们是完成卡片的可选手段，与本插件正交。
+- 记录会话、建立会话与 scope/card 的绑定。卡片可以跨会话；经验由人写入 notes。
+
+## 概念
+
+- **Scope**：一个可独立收敛的工作单元，有唯一 `goal`、一组 `done-criteria` 与一个状态，可归档。
+- **Card**：scope 内的最小可验收步骤，有唯一 `goal`、一组 `done-criteria`、状态与 `depends-on`，可归档。
+- **Note**：一条当前事实的索引条目；正文可以是一个 Markdown 文件。
+- **派生状态**：`blocked`（存在未满足的上游）、`ready`（无未满足上游且状态为 `todo`）、`archived`（目录位置）。
+
+结构不变量：
+
+1. scope id 在 root 内唯一，card id 在 scope 内唯一；两者创建后不变。
+2. `depends-on` 只引用同一 scope 内的 card；卡片图是 DAG；不存在悬空引用。
+3. 卡片与 scope 的 `archived` 状态必须与所在归档目录一致。
+4. scope 归档前，其全部卡片必须已归档。
+5. 有未完成下游依赖的卡片不能被丢弃；需要先删除或改写下游的 `depends-on`。
+6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
+7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
+8. 插件不校验操作者身份。UI 与工具可以执行同样的操作，约定由静态约定段与 `scope_doc` 承载。
+9. 卡片归档前状态必须为 `done` 或 `dropped`；scope 归档前状态必须为 `done` 或 `abandoned`。
+
+## 目录布局
+
+`root` 在插件设置中配置，没有默认值。首次使用时 UI 提示选择目录。目录位置是归档状态的唯一判定，YAML 中的 `state: archived` 只用于文件自描述。
+
+```text
+<root>/
+├─ scopes/
+│  └─ <scope-id>/
+│     ├─ scope.yaml
+│     ├─ notes/
+│     │  └─ <file>.md
+│     └─ cards/
+│        ├─ <card-id>.yaml
+│        └─ archived/
+│           └─ <card-id>.yaml
+└─ archived/
+   └─ <scope-id>/
+      ├─ scope.yaml
+      ├─ notes/
+      └─ cards/
+         ├─ <card-id>.yaml
+         └─ archived/
+```
+
+卡片归档时移动到 `cards/archived/`；scope 归档时整个目录移动到 `archived/`，内部结构不变。notes 文件随 scope 目录移动。
+
+## 文件格式
+
+所有 YAML 使用 kebab-case 键名，`version: 1`。日期使用带时区的 ISO 8601 字符串。
+
+### scope.yaml
+
+```yaml
+version: 1
+id: auth-refactor
+title: 登录模块重构
+goal: 把 token 刷新逻辑从 UI 层抽到 auth 服务，并补测试
+state: active            # active | paused | done | abandoned | archived
+created: 2026-11-12T01:30:00+08:00
+done-criteria:
+  - 登录、刷新、登出三条链路都有测试
+non-goals:
+  - 不改服务端协议
+notes:
+  - 只动客户端，不动协议。
+  - summary: 认证方案取舍
+    file: auth-tradeoff.md
+```
+
+### card.yaml
+
+```yaml
+version: 1
+id: refresh-token-extract
+scope: auth-refactor
+title: 抽出 refreshToken 并补单测
+state: doing             # todo | doing | review | done | dropped | archived
+created: 2026-11-12T01:30:00+08:00
+goal: 把 refreshToken 从 view-logic 迁到 logic/auth 并覆盖过期与并发
+done-criteria:
+  - refreshToken 不再被 UI 层直接调用
+  - 新增 3 个单测，覆盖过期与并发
+depends-on:
+  - token-service-extract
+notes:
+  - 决策：用事件回调而不是 Promise；原因是现有调用方都是事件驱动。
+  - file: refresh-token-decision.md
+```
+
+### notes 条目
+
+每条 note 是下列三种之一：
+
+- 一个字符串：一句话事实，没有正文文件。
+- `{summary, file}`：一句话索引加正文文件。
+- `{file}`：只有正文文件。
+
+`file` 是相对所在 scope 的 `notes/` 目录的扁平文件名，匹配 `[a-z0-9][a-z0-9-]*\.md`。禁止绝对路径、`..`、子目录与符号链接逃逸。正文文件是事实的家，YAML 中的 `summary` 只是一行索引，不重复正文。
+
+### id 规则
+
+- 匹配 `[a-z0-9][a-z0-9-]*`，不得以连字符开头或结尾。
+- scope id 是目录名与 `scope.yaml` 中 `id` 的值；card id 是文件名与 `card.yaml` 中 `id` 的值。
+- 标题可以修改，id 不可修改。重命名需要新建对象并迁移引用，v1 不提供。
+
+## 状态
+
+状态是写明的标签；插件只校验取值，不校验迁移顺序。UI 与工具都可以更改状态。
+
+### Scope
+
+| 状态 | 含义 |
+|---|---|
+| `active` | 正在推进 |
+| `paused` | 主动搁置，保留在活跃列表 |
+| `done` | 目标达成 |
+| `abandoned` | 放弃，不再推进 |
+| `archived` | 已归档，目录位于 `archived/` |
+
+### Card
+
+| 状态 | 含义 |
+|---|---|
+| `todo` | 尚未开始 |
+| `doing` | 正在推进 |
+| `review` | 已提交，等待确认 |
+| `done` | 已完成，`done-criteria` 全部满足 |
+| `dropped` | 不做了 |
+| `archived` | 已归档，文件位于 `cards/archived/` |
+
+约定的推进路径是 `todo → doing → review → done`，但插件不阻止跳转。`blocked` 与 `ready` 由 `depends-on` 派生，不写入文件。依赖满足的判定：上游状态为 `done` 或 `archived`。
+
+归档只改变状态与目录，不记录归档前的状态。
+
+## 工具
+
+工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `read` 工具读取。
+
+| 工具 | 作用 |
+|---|---|
+| `scope_list` | 列出 root 下的 scope 与状态 |
+| `scope_get` | 读取一个 scope 的字段与 notes 索引 |
+| `scope_create` | 新建 scope 目录与 `scope.yaml` |
+| `scope_update` | 修改 scope 字段，包括状态 |
+| `scope_archive` | 标记 `archived` 并移动 scope 目录；要求全部卡片已归档 |
+| `card_list` | 列出一个 scope 的卡片、状态与派生状态 |
+| `card_get` | 读取一张卡的字段与 notes 索引 |
+| `card_create` | 新建卡片并校验 id 与 `depends-on` |
+| `card_update` | 修改卡片字段、状态与 `depends-on` |
+| `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖 |
+| `card_archive` | 标记 `archived` 并移动到 `cards/archived/`；要求状态为 `done` 或 `dropped` |
+| `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
+| `scope_doc` | 读取插件内置文档；topic 为 `notes` 或 `format`，不传返回目录 |
+| `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
+
+`card_update` 的 `depends-on` 字段是依赖边的唯一写入口。`card_split` 必须保持无环、无悬空边，并把下游依赖重定向到新卡；无法保持时拒绝操作。
+
+## 人的干预
+
+插件没有 inbox、gate 或审批对象。执行中发现新问题时，当场调用 `card_create` 或 `card_split` 并补依赖边：
+
+- 阻塞当前卡的新卡，放在当前卡的上游；
+- 当前卡的后续工作，放在下游。
+
+人可以在任何时候修改任何字段、状态或 notes，也可以通过 UI 执行同一操作。插件不区分“仅人”与“允许 agent”的动作；哪些操作需要先问用户，由静态约定段与人的习惯决定。
+
+卡片的重入信息以 notes 为准。人结束一段工作前，应把决策、读过的文件、commit、未决问题与下一步写进 notes；插件不保存会话副本。
+
+## 上下文
+
+插件只注册一段静态约定段，不注入 scope 内容，不注册全局索引段。
+
+### 静态约定段
+
+注册为 system prompt section，order 约 3300，位于各工具守则之后、`TOOLS_SDK` 之前。仅在已配置 `root` 且工具已注册时渲染，否则返回空串。配置项 `prompt.conventions` 默认开启。
+
+```text
+## Scope Graph
+
+本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，正文在同目录 notes/*.md。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
+
+工具：
+- 读：scope_list、scope_get、card_list、card_get、scope_doc
+- 写：scope_create、scope_update、scope_archive、card_create、card_update、card_split、card_archive、note_write
+- 校验：scope_doctor
+依赖边用 card_update 的 depends-on 字段补。
+
+规则：
+- 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
+- state 只写真实状态；done 仅当 done-criteria 全部满足。
+- 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
+- 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
+- scope id 与 card id 创建后不改，改标题不动 id。
+```
+
+### 渐进式披露
+
+插件包内附 `GUIDE.md`，包含 `format`（文件格式与结构规则）与 `notes`（notes 写作标准）两节。`scope_doc(topic)` 读取对应正文；不传 topic 返回目录。静态约定段只保留摘要与指针。
+
+notes 标准的核心：一条 note 只记一个当前事实；同一事实不写两处；决策保留“选了什么、为什么、否掉了什么”；不写变更叙事、时间戳与工具调用流水；事实被推翻时就地改写或删除。完整正文以 `GUIDE.md` 为唯一事实源。
+
+## UI
+
+主界面是 better-sidebar 的一个标签页，通过 `ctx.betterSidebar.registerTab` 注册：
+
+```ts
+ctx.effect(() => ctx.betterSidebar.registerTab({
+  id: 'scope-graph:board',
+  title: 'Scope',
+  description: 'Scope 与卡片图',
+  single: true,
+  component: (props) => <ScopeBoardView ctx={props.ctx} scope={props.scope} />,
+}))
+```
+
+- 标签页是右侧栏的同级标签，位于会话旁边；每个会话保存自己的布局，但标签内容读取 root 下的全部 scope。
+- `betterSidebar` 声明为可选注入。未安装时不注册标签页，Host 工具照常工作；插件不得因此让宿主启动失败。
+- 标签页包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，显示派生状态）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
+- 点击带文件的 note 时，用 better-sidebar 的编辑器打开对应文件。
+- v1 不注册插件自己的左侧栏入口，不做拖拽排版、甘特图与复杂筛选。
+
+## 校验
+
+`scope_doctor` 与 UI 使用同一套校验。校验只读，不自动修复，不覆盖文件。
+
+- YAML 可解析，`version` 受支持。
+- 必填字段齐全，类型正确；未知字段作为警告报告。
+- id 与文件名一致，符合 id 规则；scope id 在 root 内唯一，card id 在 scope 内唯一。
+- `depends-on` 指向的卡片存在，不指向自身，不跨 scope；图中无环。
+- 状态值在枚举内；`archived` 状态与目录位置一致。
+- 有未完成下游依赖的卡片未被丢弃。
+- scope 归档前全部卡片已归档。
+- 卡片归档时状态为 `done` 或 `dropped`；scope 归档时状态为 `done` 或 `abandoned`。
+- notes 引用的文件存在、路径安全、后缀为 `.md`；同一文件没有被多条 note 引用；`notes/` 中没有未被引用的孤儿文件时给出警告。
+- 每条错误包含文件路径、字段或对象、原因。
+
+## 持久化与并发
+
+- Host 是插件自身的唯一写入者；人也可能直接编辑文件。写入使用临时文件加原子 rename。
+- 写入前重新读取目标文件并比较内容哈希（或 mtime 与大小）；文件在读取后被外部修改时拒绝写入并报告冲突，不静默覆盖。
+- 监听文件变化，外部编辑后刷新 UI 与缓存；解析失败的文件保持原样并显示错误。
+- 不保存历史、`updated` 或操作日志。覆盖式改写 notes 会丢失旧文本，这是明确接受的取舍。
+
+## 运行环境与兼容
+
+- DSH 0.2.2-rc.1 及以上的 desktop profile。
+- better-sidebar 0.31.x 为可选依赖；通过 `features` 列表判断能力，不硬编码版本。
+- 纯本地运行，不联网，不存凭据。
+- 无额外 Node 运行时依赖；插件以普通 JavaScript 交付。
+- Windows 优先，路径处理兼容 macOS 与 Linux。
+- 卸载插件后，root 下的文件保持可读；插件不删除用户数据。
+- 1000 张卡片以内，列表、依赖视图与 `scope_doctor` 保持可用。
+
+## 验收标准
+
+1. 在空目录配置 root，创建一个 scope、5 张卡与 3 条依赖边；重启 DSH 后 UI 与文件一致。
+2. 在会话 A 创建卡片，在会话 B 读取同一张卡并继续；卡上没有会话记录，notes 足以恢复上下文。
+3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；不存在 inbox。
+4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
+5. 卡片归档后状态为 `archived` 且位于 `cards/archived/`；scope 在全部卡片归档后才能归档；归档不记录前一状态。
+6. better-sidebar 标签页显示 scope 与卡片；点击 note 打开对应文件；未安装 better-sidebar 时工具仍可用，宿主正常启动。
+7. 已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准。
+8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
+
+## 待定
+
+- npm 包发布信息与发布流程。
+- 图标、展示名与本地化文案。
+- 标签页的视觉设计（v1 先列表与依赖层级）。
+- `GUIDE.md` 的最终措辞与是否需要更多 topic。
