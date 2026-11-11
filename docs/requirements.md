@@ -172,6 +172,7 @@ notes:
 | `card_archive` | 标记 `archived` 并移动到 `cards/archived/`；要求状态为 `done` 或 `dropped` |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes` 或 `format`，不传返回目录 |
+| `scope_config` | 读取或设置 root；设置时通过 configEditor 持久化到 profile 配置 |
 | `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
 
 `card_update` 的 `depends-on` 字段是依赖边的唯一写入口。`card_split` 必须保持无环、无悬空边，并把下游依赖重定向到新卡；无法保持时拒绝操作。
@@ -204,6 +205,7 @@ notes:
 - 读：scope_list、scope_get、card_list、card_get、scope_doc
 - 写：scope_create、scope_update、scope_archive、card_create、card_update、card_split、card_archive、note_write
 - 校验：scope_doctor
+- 配置：scope_config
 依赖边用 card_update 的 depends-on 字段补。
 
 规则：
@@ -280,7 +282,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. 卡片归档后状态为 `archived` 且位于 `cards/archived/`；scope 在全部卡片归档后才能归档；归档不记录前一状态。
 6. better-sidebar 标签页显示 scope 与卡片；点击 note 打开对应文件；未安装 better-sidebar 时工具仍可用，宿主正常启动。
-7. 已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准。
+7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
 
 ## 待定
