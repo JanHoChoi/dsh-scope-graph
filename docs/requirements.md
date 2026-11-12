@@ -251,6 +251,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 - `betterSidebar` 声明为可选注入。未安装时不注册标签页，Host 工具照常工作；插件不得因此让宿主启动失败。
 - 标签页包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，显示派生状态）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
 - 点击带文件的 note 时，用 better-sidebar 的编辑器打开对应文件。
+- `review` 状态的卡片在详情底栏显示“确认完成”主按钮，点击后置为 `done`；scope 头部显示待确认卡片数量。
 - v1 不注册插件自己的左侧栏入口，不做拖拽排版、甘特图与复杂筛选。
 
 ## 校验

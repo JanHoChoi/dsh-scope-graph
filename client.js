@@ -343,6 +343,7 @@ window.__ModuleLoader__.load({
         cards: active.length,
         done: active.filter(card => card.state === 'done').length,
         todo: active.filter(card => card.state === 'todo').length,
+        review: active.filter(card => card.state === 'review').length,
         notes: (scope?.notes ?? []).length,
       }
     }
@@ -963,6 +964,7 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.metaRow },
             current.created ? metaText(formatDate(current.created)) : null,
             metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`),
+            counts.review > 0 ? metaText(`${counts.review} 待确认`) : null,
             metaText(`${counts.notes} 条 note`),
             h('span', { style: styles.spacer }),
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
@@ -1097,7 +1099,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
             cardItem.state === 'done' || cardItem.state === 'dropped'
               ? null
-              : h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => updateCardState('done') }, '标记完成'),
+              : h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => updateCardState('done') }, cardItem.state === 'review' ? '确认完成' : '标记完成'),
             menu === 'state'
               ? h('div', { style: { ...styles.menu, bottom: '100%', left: 0, marginBottom: 4 } },
                 options.map(value => {
@@ -1147,6 +1149,7 @@ window.__ModuleLoader__.load({
               h('div', { style: styles.sectionHead },
                 h('span', { style: styles.sectionTitle }, '卡片图'),
                 h('span', { style: styles.hint }, '按依赖层级排列'),
+                count.review > 0 ? h('span', { style: styles.hint }, `${count.review} 张待确认`) : null,
                 h('span', { style: styles.legend },
                   h('span', { style: styles.legendItem }, statusDot(READY_COLOR), '可开始'),
                   h('span', { style: styles.legendItem }, statusDot(BLOCKED_COLOR), '阻塞'),
