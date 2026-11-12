@@ -13,7 +13,7 @@
 └─ archived/<scope-id>/...
 ```
 
-`scope.yaml` 字段：`version`、`id`、`title`、`goal`、`state`、`created`、`done-criteria`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`、`archived`。
+`scope.yaml` 字段：`version`、`id`、`title`、`goal`、`state`、`created`、`done-criteria`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
 
 `card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`goal`、`done-criteria`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。
 
@@ -21,7 +21,9 @@
 
 `id` 匹配 `[a-z0-9][a-z0-9-]*`，创建后不改。scope id 在 root 内唯一，card id 在 scope 内唯一。
 
-归档：scope 移到 `archived/` 且 `state: archived`，要求全部卡片处于 `done` 或 `dropped`、scope 状态为 `done` 或 `abandoned`。归档不记录前一状态；卡片不再有归档操作。
+归档：把 scope 目录移到 `archived/`，要求全部卡片处于 `done` 或 `dropped`、scope 状态为 `done` 或 `abandoned`。归档只改变目录位置，不改 `state`；目录位置即归档状态。卡片没有归档操作。
+
+删除：只有 `archived/` 下的 scope 可以删除，`cards/` 与 `notes/` 一并移除，不可恢复。
 
 ## notes
 

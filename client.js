@@ -17,7 +17,6 @@ window.__ModuleLoader__.load({
       paused: '暂停',
       done: '完成',
       abandoned: '放弃',
-      archived: '已归档',
     }
     const CARD_COLORS = {
       todo: 'var(--dsw-alias-state-idle-primary)',
@@ -31,7 +30,6 @@ window.__ModuleLoader__.load({
       paused: 'var(--dsw-alias-state-warn-primary)',
       done: 'var(--dsw-alias-label-tertiary)',
       abandoned: 'var(--dsw-alias-label-tertiary)',
-      archived: 'var(--dsw-alias-label-tertiary)',
     }
     const READY_COLOR = 'var(--dsw-alias-state-success-primary)'
     const BLOCKED_COLOR = 'var(--dsw-alias-state-warn-primary)'
@@ -705,6 +703,10 @@ window.__ModuleLoader__.load({
         requestConfirm('归档 scope', `归档「${current.title || current.id}」后从活跃列表移出，确定继续？`, '归档', false, () => call('scope_archive', { scope: current.id }))
       }
 
+      function removeScope() {
+        requestConfirm('删除 scope', `删除「${current.title || current.id}」会永久移除它的卡片与 notes，不可恢复。`, '删除', true, () => call('scope_delete', { scope: current.id }))
+      }
+
       function startNewCard(dependencies = []) {
         setDraft({ cardDeps: dependencies.join(', ') })
         setDialog({ kind: 'newCard' })
@@ -937,6 +939,7 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.headerRow },
             h('span', { style: styles.scopeTitle }, current.title || current.id),
             pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
+            current.archived === true ? pill('已归档', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }) : null,
             h('span', { style: styles.spacer }),
             h('button', {
               type: 'button', style: styles.iconButton, title: '刷新', 'aria-label': '刷新',
@@ -977,7 +980,7 @@ window.__ModuleLoader__.load({
           title: options.title,
         }, label)
         return h('div', { style: { ...styles.menu, right: 0, top: 30 } },
-          current.state === 'archived' ? null : [
+          current.archived === true ? [item('删除 scope', removeScope, { danger: true })] : [
             current.state === 'paused'
               ? item('恢复', () => call('scope_update', { scope: current.id, state: 'active' }))
               : item('暂停', () => call('scope_update', { scope: current.id, state: 'paused' })),

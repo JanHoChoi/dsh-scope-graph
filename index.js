@@ -13,7 +13,7 @@ const CONVENTIONS = `## Scope Graph
 
 工具：
 - 读：scope_list、scope_get、card_list、card_get、scope_doc
-- 写：scope_create、scope_update、scope_archive、card_create、card_update、card_split、note_write
+- 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
 - 配置：scope_config
 依赖边用 card_update 的 depends-on 字段补。

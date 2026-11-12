@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runAction } from '../lib/actions.js'
@@ -8,6 +8,7 @@ import {
   archiveScope,
   createCard,
   createScope,
+  deleteScope,
   doctor,
   listCards,
   listScopes,
@@ -71,7 +72,7 @@ test('archives scopes only when every card is terminal', () => withRoot(async ro
 
   const [scope] = await listScopes(root)
   assert.equal(scope.archived, true)
-  assert.equal(scope.state, 'archived')
+  assert.equal(scope.state, 'done')
 }))
 
 test('writes note files and rejects duplicate references', () => withRoot(async root => {
@@ -215,4 +216,95 @@ test('card reads stay plain JSON for tool output', () => withRoot(async root => 
   const { card } = await readCard(root, 'demo', 'a')
   assert.equal(Object.getOwnPropertySymbols(card).length, 0)
   assert.deepEqual(JSON.parse(JSON.stringify(card)), card)
+}))
+
+test('archives by moving the directory and keeps the scope state', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await createCard(root, 'demo', { id: 'a', title: 'A' })
+  await updateCard(root, 'demo', 'a', { state: 'done' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await archiveScope(root, 'demo')
+
+  const { scope, archived, dir, file } = await readScope(root, 'demo')
+  assert.equal(archived, true)
+  assert.equal(scope.state, 'done')
+  assert.match(dir, /[\\/]archived[\\/]demo$/)
+  assert.match(file, /[\\/]archived[\\/]demo[\\/]scope\.yaml$/)
+  assert.match(await readFile(file, 'utf8'), /state: done/)
+}))
+
+test('archive conflict leaves a readable scope behind', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await createCard(root, 'demo', { id: 'a', title: 'A' })
+  await updateCard(root, 'demo', 'a', { state: 'done' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await mkdir(join(root, 'archived/demo'), { recursive: true })
+
+  await assert.rejects(() => archiveScope(root, 'demo'), error => error.code === 'conflict')
+  const { scope, archived } = await readScope(root, 'demo')
+  assert.equal(archived, false)
+  assert.equal(scope.state, 'done')
+  await assert.rejects(
+    () => updateScope(root, 'demo', { state: 'archived' }),
+    error => error.code === 'invalid-field',
+  )
+}))
+
+test('archived scopes keep terminal states only', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await archiveScope(root, 'demo')
+
+  await assert.rejects(
+    () => updateScope(root, 'demo', { state: 'active' }),
+    error => error.code === 'invalid-state',
+  )
+  await assert.rejects(
+    () => createScope(root, { id: 'other', title: 'Other', state: 'archived' }),
+    error => error.code === 'invalid-field',
+  )
+}))
+
+test('doctor rejects archived scopes with a lifecycle state that is not terminal', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await archiveScope(root, 'demo')
+  const file = join(root, 'archived/demo/scope.yaml')
+  const text = await readFile(file, 'utf8')
+  await writeFile(file, text.replace('state: done', 'state: active'))
+
+  const report = await doctor(root)
+  assert.ok(report.errors.some(item => item.message.includes('archived/')))
+  await assert.rejects(() => readScope(root, 'demo'), error => error.code === 'invalid-field')
+}))
+
+test('deletes an archived scope with its cards and notes', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await createCard(root, 'demo', { id: 'a', title: 'A' })
+  await updateCard(root, 'demo', 'a', { state: 'done' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await writeNote(root, 'demo', { owner: 'scope', file: 'decision.md', content: '# 决定\n' })
+  await archiveScope(root, 'demo')
+
+  const deleted = await deleteScope(root, 'demo')
+  assert.equal(deleted.id, 'demo')
+  await assert.rejects(() => readScope(root, 'demo'), error => error.code === 'not-found')
+  const report = await doctor(root)
+  assert.deepEqual(report.errors, [])
+}))
+
+test('refuses to delete scopes that are not archived', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await assert.rejects(() => deleteScope(root, 'demo'), error => error.code === 'invalid-state')
+  await updateScope(root, 'demo', { state: 'done' })
+  await assert.rejects(() => deleteScope(root, 'demo'), error => error.code === 'invalid-state')
+  await assert.rejects(() => deleteScope(root, 'missing'), error => error.code === 'not-found')
+}))
+
+test('dispatches scope_delete through runAction', () => withRoot(async root => {
+  await runAction(root, { action: 'scope_create', id: 'ui', title: 'UI' })
+  await runAction(root, { action: 'scope_update', scope: 'ui', state: 'done' })
+  await runAction(root, { action: 'scope_archive', scope: 'ui' })
+  await runAction(root, { action: 'scope_delete', scope: 'ui' })
+  await assert.rejects(() => readScope(root, 'ui'), error => error.code === 'not-found')
 }))

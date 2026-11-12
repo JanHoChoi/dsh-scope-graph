@@ -52,7 +52,6 @@
 | Scope | `paused` | 暂停 | `--dsw-alias-state-warn-primary` |
 | Scope | `done` | 完成 | `--dsw-alias-label-tertiary` |
 | Scope | `abandoned` | 放弃 | `--dsw-alias-label-tertiary` |
-| Scope | `archived` | 已归档 | `--dsw-alias-label-tertiary` |
 | Card | `todo` | 待办 | `--dsw-alias-state-idle-primary` |
 | Card | `doing` | 进行中 | `--dsw-alias-state-business-primary` |
 | Card | `review` | 待确认 | `--dsw-alias-state-warn-primary` |
