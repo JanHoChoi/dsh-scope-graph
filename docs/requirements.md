@@ -248,7 +248,8 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 - `betterSidebar` 声明为可选注入。未安装时不注册标签页，Host 工具照常工作；插件不得因此让宿主启动失败。
 - 标签页包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，只放 `todo`、`doing`、`review`，`done` 与 `dropped` 收进“已完结”折叠区）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
 - 点击带文件的 note 时，用 better-sidebar 的编辑器打开对应文件。
-- `review` 状态的卡片在详情底栏显示“确认完成”主按钮，点击后置为 `done`；scope 头部显示待确认卡片数量。
+- `review` 状态的卡片在详情标题行显示「确认完成」按钮（打勾图标），点击后置为 `done`；scope 头部显示待确认卡片数量。
+- 卡片状态切换用标题行三个图标按钮完成：开始（`todo` → `doing`，上游未完成时置灰）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`，有未完成下游时置灰）。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；界面不提供反向迁移。
 - 已归档 scope 以中性 `archived` 标记取代状态 pill 与状态色；左栏归档项只显示单行标题（溢出省略，悬停显示完整标题），不再重复卡片数与 `archived` 文字。归档与否由 `archived` 标志派生。
 - scope 与卡片的状态文本都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
 - scope 标题栏常显「标记完成」与「放弃 scope」图标按钮；可用时 tooltip 说明动作，不可用时置灰并由 tooltip 说明原因。

@@ -31,13 +31,11 @@ window.__ModuleLoader__.load({
       done: 'var(--dsw-alias-state-success-primary)',
       abandoned: 'var(--dsw-alias-state-error-primary)',
     }
-    const READY_COLOR = 'var(--dsw-alias-state-success-primary)'
-    const BLOCKED_COLOR = 'var(--dsw-alias-state-warn-primary)'
     const ACCENT = 'var(--dsw-alias-state-business-primary)'
     const MONO = 'var(--ds-font-family-code)'
     const RAIL_WIDTH = 216
     const DUAL_PANE_MIN = 880
-    const CARD = { width: 170, height: 138, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
+    const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
 
     const styles = {
       root: {
@@ -108,8 +106,6 @@ window.__ModuleLoader__.load({
       sectionHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
       sectionTitle: { fontSize: 12, fontWeight: 600 },
       hint: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
-      legend: { display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' },
-      legendItem: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
       dot: { width: 5, height: 5, borderRadius: 3, flex: '0 0 auto' },
       graphScroll: { overflowX: 'auto', overflowY: 'hidden', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
       graphCanvas: { position: 'relative' },
@@ -124,17 +120,18 @@ window.__ModuleLoader__.load({
         outline: 'none', textAlign: 'left',
       },
       cardTop: { display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 },
+      cardId: { flex: '1 1 auto', minWidth: 0, fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
       cardState: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' },
       cardTitle: {
         display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
-        fontSize: 13, fontWeight: 600, lineHeight: 1.35, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)',
+        fontSize: 13, fontWeight: 600, lineHeight: 1.4, letterSpacing: '0.2px',
+        overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)', transition: 'color 120ms ease',
       },
+      cardTitleHovered: { color: 'var(--dsw-alias-state-business-primary)' },
       cardGoal: {
         display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
         fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-tertiary)',
       },
-      cardFooter: { marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)', minWidth: 0 },
-      cardFooterText: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
       addTile: {
         position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         gap: 2, boxSizing: 'border-box', width: CARD.width, height: CARD.tile, padding: 8, cursor: 'pointer',
@@ -204,19 +201,6 @@ window.__ModuleLoader__.load({
       depTitle: { flex: '1 1 auto', minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
       depId: { fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)' },
       actionBar: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderTop: '1px solid var(--dsw-alias-border-l1)' },
-      menu: {
-        position: 'absolute', zIndex: 21, minWidth: 168, padding: 4, background: 'var(--dsw-alias-bg-base)',
-        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8, display: 'flex', flexDirection: 'column',
-        boxShadow: 'var(--dsw-elevation-panel)',
-      },
-      menuOverlay: { position: 'absolute', inset: 0, zIndex: 20, background: 'transparent' },
-      menuItem: {
-        display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', cursor: 'pointer',
-        border: 0, borderRadius: 6, background: 'transparent', color: 'var(--dsw-alias-label-primary)',
-        fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap',
-      },
-      menuItemDanger: { color: 'var(--dsw-alias-state-error-primary)' },
-      menuItemDisabled: { opacity: 0.45, cursor: 'not-allowed' },
       overlay: {
         position: 'absolute', inset: 0, zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 16, background: 'var(--dsw-alias-bg-mask-2)', boxSizing: 'border-box',
@@ -343,17 +327,6 @@ window.__ModuleLoader__.load({
       return h('span', { style: { width: size, height: size, borderRadius: size, background: color, flex: '0 0 auto' } })
     }
 
-    function derivedPill(card) {
-      if (card === undefined || card.error !== undefined) return null
-      if (card.state === 'done' || card.state === 'dropped') return null
-      if (card.blocked === true) {
-        const deps = card['depends-on'] ?? []
-        return pill('阻塞', BLOCKED_COLOR, { title: deps.length > 0 ? `等待 ${deps.length} 张上游` : '上游未完成' })
-      }
-      if (card.ready === true) return pill('可开始', READY_COLOR)
-      return null
-    }
-
     function metaText(children) {
       return h('span', { style: styles.meta }, children)
     }
@@ -449,8 +422,10 @@ window.__ModuleLoader__.load({
       const [focused, setFocused] = React.useState(false)
       const card = placement.card
       const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
-      const deps = card['depends-on'] ?? []
-      const criteria = card['done-criteria'] ?? []
+      const title = card.title || card.id
+      const tooltip = typeof card.goal === 'string' && card.goal !== '' && card.goal !== card.title
+        ? `${title}\n${card.goal}`
+        : title
       return h('div', {
         style: {
           ...styles.card,
@@ -465,8 +440,8 @@ window.__ModuleLoader__.load({
         },
         role: 'button',
         tabIndex: 0,
-        'aria-label': `${card.title || card.id}，${CARD_LABELS[card.state] || card.state}`,
-        title: `${card.title || card.id} · ${CARD_LABELS[card.state] || card.state}`,
+        'aria-label': `${card.id}，${CARD_LABELS[card.state] || card.state}`,
+        title: tooltip,
         onClick: () => onOpen(card.id),
         onMouseEnter: () => onHover(card.id),
         onMouseLeave: () => onHover(''),
@@ -479,17 +454,12 @@ window.__ModuleLoader__.load({
         },
       },
       h('div', { style: styles.cardTop },
-        statusDot(color),
-        h('span', { style: styles.cardState }, CARD_LABELS[card.state] || card.state),
-        h('span', { style: styles.spacer }),
-        derivedPill(card),
+        h('span', { style: styles.cardId }, card.id),
+        statusDot(color, 5),
+        h('span', { style: { ...styles.cardState, color } }, CARD_LABELS[card.state] || card.state),
       ),
-      h('div', { style: styles.cardTitle }, card.title || card.id),
+      h('div', { style: { ...styles.cardTitle, ...(hovered ? styles.cardTitleHovered : null) } }, title),
       card.goal ? h('div', { style: styles.cardGoal }, card.goal) : null,
-      h('div', { style: styles.cardFooter },
-        h('span', { style: { ...styles.cardFooterText, flex: '1 1 auto', minWidth: 0 }, title: deps.join(', ') }, deps.length === 0 ? '无上游' : (deps.length === 1 ? deps[0] : `${deps[0]} +${deps.length - 1}`)),
-        criteria.length > 0 ? h('span', { style: { ...styles.cardFooterText, flex: '0 0 auto' } }, `验收 ${criteria.length} 条`) : null,
-      ),
       )
     }
 
@@ -510,7 +480,6 @@ window.__ModuleLoader__.load({
       const [width, setWidth] = useState(0)
       const [dark, setDark] = useState(false)
       const [reduceMotion, setReduceMotion] = useState(false)
-      const [menu, setMenu] = useState('')
       const [settledOpen, setSettledOpen] = useState(false)
       const [rootDismissed, setRootDismissed] = useState(false)
       const rootRef = useRef(null)
@@ -595,15 +564,14 @@ window.__ModuleLoader__.load({
       }, [view])
 
       useEffect(() => {
-        if (dialog === null && menu === '') return undefined
+        if (dialog === null) return undefined
         const onKeyDown = event => {
           if (event.key !== 'Escape') return
           setDialog(null)
-          setMenu('')
         }
         globalThis.addEventListener('keydown', onKeyDown)
         return () => globalThis.removeEventListener('keydown', onKeyDown)
-      }, [dialog, menu])
+      }, [dialog])
 
       const scopes = (data.scopes ?? []).filter(scope => typeof scope.id === 'string')
       const liveScopes = scopes.filter(scope => scope.archived !== true && scope.error === undefined)
@@ -708,12 +676,10 @@ window.__ModuleLoader__.load({
         savedScrollTop.current = boardBodyRef.current?.scrollTop ?? 0
         setSelectedCardId(id)
         setView('detail')
-        setMenu('')
       }
 
       function backToBoard() {
         setView('board')
-        setMenu('')
       }
 
       function requestConfirm(title, message, confirmLabel, danger, run) {
@@ -721,10 +687,6 @@ window.__ModuleLoader__.load({
       }
 
       function updateCardState(next) {
-        if (next === 'dropped') {
-          requestConfirm('丢弃卡片', `丢弃「${card.title || card.id}」后不可恢复，确定继续？`, '丢弃', true, () => call('card_update', { scope: current.id, card: card.id, state: 'dropped' }))
-          return
-        }
         call('card_update', { scope: current.id, card: card.id, state: next })
       }
 
@@ -1062,7 +1024,17 @@ window.__ModuleLoader__.load({
         const others = cards.filter(item => item.error === undefined && item.id !== cardItem.id)
         const criteria = cardItem['done-criteria'] ?? []
         const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
-        const options = ['todo', 'doing', 'review', 'done', 'dropped']
+        const openUpstream = upstream.filter(item => item.state !== 'done').length
+        const cardStateLabel = CARD_LABELS[cardItem.state] || cardItem.state
+        const canStart = cardItem.state === 'todo' && openUpstream === 0
+        const startReason = cardItem.state !== 'todo'
+          ? `当前状态为「${cardStateLabel}」，不能开始`
+          : `仍有 ${openUpstream} 张上游未完成，不能开始`
+        const canComplete = cardItem.state === 'doing' || cardItem.state === 'review'
+        const canDrop = cardItem.state !== 'dropped' && blockedDownstream.length === 0
+        const dropReason = cardItem.state === 'dropped'
+          ? '卡片已 dropped'
+          : `仍有 ${blockedDownstream.length} 张下游未完成，不能丢弃`
         const depLine = (item, direction) => h('div', { key: `${direction}-${item.id}`, style: styles.depRow },
           statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
           h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
@@ -1082,8 +1054,32 @@ window.__ModuleLoader__.load({
             ),
             h('div', { style: styles.detailTitleRow },
               h('span', { style: styles.detailTitle }, cardItem.title || cardItem.id),
-              pill(CARD_LABELS[cardItem.state] || cardItem.state, CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
-              derivedPill(cardItem),
+              h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' } },
+                statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6),
+                cardStateLabel,
+              ),
+              h('span', { style: styles.spacer }),
+              scopeActionButton({
+                label: '开始',
+                title: busy === true ? '操作进行中' : (canStart ? '把卡片状态设为 doing' : startReason),
+                icon: ICONS.play,
+                disabled: busy || !canStart,
+                onClick: () => updateCardState('doing'),
+              }),
+              scopeActionButton({
+                label: cardItem.state === 'review' ? '确认完成' : '标记完成',
+                title: busy === true ? '操作进行中' : (canComplete ? (cardItem.state === 'review' ? '确认完成，把卡片状态设为 done' : '把卡片状态设为 done') : `当前状态为「${cardStateLabel}」，不能标记完成`),
+                icon: ICONS.check,
+                disabled: busy || !canComplete,
+                onClick: () => updateCardState('done'),
+              }),
+              scopeActionButton({
+                label: '丢弃卡片',
+                title: busy === true ? '操作进行中' : (canDrop ? '把卡片状态设为 dropped' : dropReason),
+                icon: ICONS.trash,
+                disabled: busy || !canDrop,
+                onClick: () => updateCardState('dropped'),
+              }),
             ),
             h('div', { style: styles.metaRow },
               h('span', { style: styles.fileChip }, cardItem.id),
@@ -1127,47 +1123,13 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
                   h('span', { style: { fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
                 h('span', { style: styles.depId }, item.id),
-                derivedPill(item),
               )),
             ),
           ),
           h('div', { key: 'action', style: styles.actionBar },
             actionError ? h('span', { style: styles.errorText }, actionError) : null,
             h('span', { style: styles.spacer }),
-            h('span', { style: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8 } },
-                h('button', {
-                  type: 'button', style: styles.button,
-                  onClick: () => setMenu(menu === 'state' ? '' : 'state'),
-                  'aria-haspopup': 'menu', 'aria-expanded': menu === 'state',
-                },
-                statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6),
-                h('span', null, CARD_LABELS[cardItem.state] || cardItem.state),
-                h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.chevronDown(10)),
-                ),
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
-            cardItem.state === 'done' || cardItem.state === 'dropped'
-              ? null
-              : h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => updateCardState('done') }, cardItem.state === 'review' ? '确认完成' : '标记完成'),
-            menu === 'state'
-              ? h('div', { style: { ...styles.menu, bottom: '100%', left: 0, marginBottom: 4 } },
-                options.map(value => {
-                  const disabled = value === 'dropped' && blockedDownstream.length > 0
-                  return h('button', {
-                    key: value,
-                    type: 'button',
-                    style: { ...styles.menuItem, ...(disabled ? styles.menuItemDisabled : null) },
-                    disabled,
-                    title: disabled ? `仍有 ${blockedDownstream.length} 张下游未完成` : undefined,
-                    onClick: () => { setMenu(''); updateCardState(value) },
-                  },
-                  statusDot(CARD_COLORS[value], 6),
-                  h('span', null, CARD_LABELS[value]),
-                  cardItem.state === value ? h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, '当前') : null,
-                  )
-                }),
-              )
-              : null,
-              ),
           ),
         ]
       }
@@ -1198,11 +1160,6 @@ window.__ModuleLoader__.load({
                 h('span', { style: styles.sectionTitle }, '卡片图'),
                 h('span', { style: styles.hint }, '按依赖层级排列'),
                 count.review > 0 ? h('span', { style: styles.hint }, `${count.review} 张待确认`) : null,
-                h('span', { style: styles.legend },
-                  h('span', { style: styles.legendItem }, statusDot(READY_COLOR), '可开始'),
-                  h('span', { style: styles.legendItem }, statusDot(BLOCKED_COLOR), '阻塞'),
-                  h('span', { style: styles.legendItem }, statusDot('var(--dsw-alias-label-tertiary)'), '已完结'),
-                ),
               ),
               graphView(),
             ),
@@ -1266,7 +1223,7 @@ window.__ModuleLoader__.load({
               key: scope.id,
               type: 'button',
               style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
-              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board'); setMenu('') },
+              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
             },
             h('div', { style: styles.scopeItemRow },
               statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
@@ -1282,7 +1239,7 @@ window.__ModuleLoader__.load({
               key: scope.id,
               type: 'button',
               style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
-              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board'); setMenu('') },
+              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
               title: scope.error !== undefined ? scope.error : (scope.title || scope.id),
             },
             h('div', { style: styles.scopeItemRow },
@@ -1471,9 +1428,6 @@ window.__ModuleLoader__.load({
           collapsed ? collapsedBar() : null,
           ...body,
         ),
-        menu === 'state'
-          ? h('div', { style: styles.menuOverlay, onClick: () => setMenu('') })
-          : null,
         dialog !== null ? renderDialog() : null,
       )
     }
