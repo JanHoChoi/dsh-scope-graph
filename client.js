@@ -11,7 +11,6 @@ window.__ModuleLoader__.load({
       review: '待确认',
       done: '已完成',
       dropped: '已丢弃',
-      archived: '已归档',
     }
     const SCOPE_LABELS = {
       active: '活跃',
@@ -26,7 +25,6 @@ window.__ModuleLoader__.load({
       review: 'var(--dsw-alias-state-warn-primary)',
       done: 'var(--dsw-alias-state-success-primary)',
       dropped: 'var(--dsw-alias-state-error-primary)',
-      archived: 'var(--dsw-alias-label-tertiary)',
     }
     const SCOPE_COLORS = {
       active: 'var(--dsw-alias-state-success-primary)',
@@ -188,7 +186,7 @@ window.__ModuleLoader__.load({
         border: '1px solid var(--dsw-alias-border-l1)', fontSize: 11, fontFamily: MONO,
         color: 'var(--dsw-alias-label-secondary)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       },
-      archivedRow: {
+      settledRow: {
         display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '8px 12px', cursor: 'pointer',
         border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)', textAlign: 'left', fontSize: 11,
@@ -291,7 +289,7 @@ window.__ModuleLoader__.load({
       chevronRight: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.2 3.4L10.8 8l-4.6 4.6' })]),
       chevronDown: size => svgIcon(size, [h('path', { key: 'a', d: 'M3.4 6.2L8 10.8l4.6-4.6' })]),
       quote: size => svgIcon(size, [h('path', { key: 'a', d: 'M3 3.5h10M3 7h10M3 10.5h6' })]),
-      archive: size => svgIcon(size, [h('path', { key: 'a', d: 'M2.6 5.6h10.8v7.8H2.6zM2 3h12v2.6H2zM6.5 8.4h3' })]),
+      check: size => svgIcon(size, [h('path', { key: 'a', d: 'M3 8.4l3.1 3.1L13 4.6' })]),
       open: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.5 3.5h6v6M12 4l-5.6 5.6' })]),
     }
 
@@ -316,7 +314,7 @@ window.__ModuleLoader__.load({
     }
 
     function derivedPill(card) {
-      if (card === undefined || card.archived === true || card.error !== undefined) return null
+      if (card === undefined || card.error !== undefined) return null
       if (card.state === 'done' || card.state === 'dropped') return null
       if (card.blocked === true) {
         const deps = card['depends-on'] ?? []
@@ -337,13 +335,11 @@ window.__ModuleLoader__.load({
 
     function countCards(scope) {
       const cards = (scope?.cards ?? []).filter(card => card.error === undefined)
-      const active = cards.filter(card => card.archived !== true && card.state !== 'archived')
       return {
-        all: cards.length,
-        cards: active.length,
-        done: active.filter(card => card.state === 'done').length,
-        todo: active.filter(card => card.state === 'todo').length,
-        review: active.filter(card => card.state === 'review').length,
+        cards: cards.length,
+        done: cards.filter(card => card.state === 'done').length,
+        todo: cards.filter(card => card.state === 'todo').length,
+        review: cards.filter(card => card.state === 'review').length,
         notes: (scope?.notes ?? []).length,
       }
     }
@@ -485,7 +481,7 @@ window.__ModuleLoader__.load({
       const [dark, setDark] = useState(false)
       const [reduceMotion, setReduceMotion] = useState(false)
       const [menu, setMenu] = useState('')
-      const [archivedOpen, setArchivedOpen] = useState(false)
+      const [settledOpen, setSettledOpen] = useState(false)
       const [rootDismissed, setRootDismissed] = useState(false)
       const rootRef = useRef(null)
       const boardBodyRef = useRef(null)
@@ -697,10 +693,6 @@ window.__ModuleLoader__.load({
         call('card_update', { scope: current.id, card: card.id, state: next })
       }
 
-      function archiveCard() {
-        requestConfirm('归档卡片', `归档「${card.title || card.id}」后从卡片图移入归档区，确定继续？`, '归档', false, () => call('card_archive', { scope: current.id, card: card.id }))
-      }
-
       function updateScope(next) {
         const labels = { paused: '暂停', done: '标记完成', abandoned: '放弃', active: '恢复' }
         const message = next === 'abandoned'
@@ -816,10 +808,10 @@ window.__ModuleLoader__.load({
       }
 
       function graphView() {
-        const activeCards = cards.filter(item => item.error === undefined && item.archived !== true && item.state !== 'archived')
+        const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
         if (activeCards.length === 0) {
           return h('div', { style: styles.emptyBox },
-            h('span', null, '这个 scope 还没有卡片。'),
+            h('span', null, '这个 scope 还没有活跃卡片。'),
             h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
           )
         }
@@ -908,28 +900,28 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function archivedSection() {
-        const archivedCards = cards.filter(item => item.error === undefined && (item.archived === true || item.state === 'archived'))
-        if (archivedCards.length === 0) return null
+      function settledSection() {
+        const settledCards = cards.filter(item => item.error === undefined && (item.state === 'done' || item.state === 'dropped'))
+        if (settledCards.length === 0) return null
         return h('div', { style: styles.section },
           h('button', {
             type: 'button',
-            style: { ...styles.archivedRow },
-            onClick: () => setArchivedOpen(value => !value),
+            style: { ...styles.settledRow },
+            onClick: () => setSettledOpen(value => !value),
           },
-          h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.archive(12)),
-          h('span', { style: { flex: '1 1 auto', color: 'var(--dsw-alias-label-secondary)' } }, `已归档卡片 · ${archivedCards.length}`),
-          h('span', { style: styles.hint }, archivedOpen ? '收起' : '展开'),
+          h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.check(12)),
+          h('span', { style: { flex: '1 1 auto', color: 'var(--dsw-alias-label-secondary)' } }, `已完结 · ${settledCards.length}`),
+          h('span', { style: styles.hint }, settledOpen ? '收起' : '展开'),
           ),
-          archivedOpen
+          settledOpen
             ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              archivedCards.map(item => h('button', {
+              settledCards.map(item => h('button', {
                 key: item.id,
                 type: 'button',
-                style: { ...styles.archivedRow },
+                style: { ...styles.settledRow },
                 onClick: () => openCard(item.id),
               },
-              statusDot('var(--dsw-alias-label-tertiary)'),
+              statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
               h('span', { style: { flex: '1 1 auto', fontSize: 12, color: 'var(--dsw-alias-label-primary)' } }, item.title || item.id),
               h('span', { style: { ...styles.depId } }, item.id),
               h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
@@ -975,8 +967,8 @@ window.__ModuleLoader__.load({
 
       function scopeMenu() {
         if (menu !== 'scope') return null
-        const allArchived = cards.filter(item => item.error === undefined).every(item => item.archived === true || item.state === 'archived')
-        const canArchive = (current.state === 'done' || current.state === 'abandoned') && allArchived
+        const allSettled = cards.filter(item => item.error === undefined).every(item => item.state === 'done' || item.state === 'dropped')
+        const canArchive = (current.state === 'done' || current.state === 'abandoned') && allSettled
         const item = (label, onClick, options = {}) => h('button', {
           key: label,
           type: 'button',
@@ -1000,11 +992,10 @@ window.__ModuleLoader__.load({
 
       function detailView(cardItem) {
         const upstream = cards.filter(item => item.error === undefined && (cardItem['depends-on'] ?? []).includes(item.id))
-        const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id) && item.archived !== true && item.state !== 'archived')
-        const others = cards.filter(item => item.error === undefined && item.id !== cardItem.id && item.archived !== true && item.state !== 'archived')
+        const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id))
+        const others = cards.filter(item => item.error === undefined && item.id !== cardItem.id)
         const criteria = cardItem['done-criteria'] ?? []
-        const archivedCard = cardItem.archived === true || cardItem.state === 'archived'
-        const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'archived')
+        const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
         const options = ['todo', 'doing', 'review', 'done', 'dropped']
         const depLine = (item, direction) => h('div', { key: `${direction}-${item.id}`, style: styles.depRow },
           statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
@@ -1026,7 +1017,7 @@ window.__ModuleLoader__.load({
             h('div', { style: styles.detailTitleRow },
               h('span', { style: styles.detailTitle }, cardItem.title || cardItem.id),
               pill(CARD_LABELS[cardItem.state] || cardItem.state, CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
-              archivedCard ? null : derivedPill(cardItem),
+              derivedPill(cardItem),
             ),
             h('div', { style: styles.metaRow },
               h('span', { style: styles.fileChip }, cardItem.id),
@@ -1077,9 +1068,7 @@ window.__ModuleLoader__.load({
           h('div', { key: 'action', style: styles.actionBar },
             actionError ? h('span', { style: styles.errorText }, actionError) : null,
             h('span', { style: styles.spacer }),
-            archivedCard
-              ? h('span', { style: styles.hint }, '已归档，不能推进状态。')
-              : h('span', { style: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8 } },
+            h('span', { style: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8 } },
                 h('button', {
                   type: 'button', style: styles.button,
                   onClick: () => setMenu(menu === 'state' ? '' : 'state'),
@@ -1089,13 +1078,6 @@ window.__ModuleLoader__.load({
                 h('span', null, CARD_LABELS[cardItem.state] || cardItem.state),
                 h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.chevronDown(10)),
                 ),
-            h('button', {
-              type: 'button',
-              style: { ...styles.button, ...(cardItem.state === 'done' || cardItem.state === 'dropped' ? null : styles.buttonDisabled) },
-              disabled: cardItem.state !== 'done' && cardItem.state !== 'dropped',
-              onClick: archiveCard,
-              title: cardItem.state === 'done' || cardItem.state === 'dropped' ? '归档卡片' : '只有已完成或已丢弃的卡片可以归档',
-            }, '归档'),
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
             cardItem.state === 'done' || cardItem.state === 'dropped'
               ? null
@@ -1158,6 +1140,7 @@ window.__ModuleLoader__.load({
               ),
               graphView(),
             ),
+            settledSection(),
             cards.some(item => item.error !== undefined)
               ? h('div', { style: styles.section },
                 h('div', { style: styles.sectionHead }, h('span', { style: styles.sectionTitle }, '读取异常的卡片')),
@@ -1171,7 +1154,6 @@ window.__ModuleLoader__.load({
               ),
               noteList,
             ),
-            archivedSection(),
           ),
         ]
       }
@@ -1239,7 +1221,7 @@ window.__ModuleLoader__.load({
               statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
               h('span', { style: { ...styles.scopeItemName, ...styles.scopeItemNameIdle } }, scope.title || scope.id),
             ),
-            h('span', { style: styles.scopeItemMeta }, scope.error !== undefined ? '读取异常' : `已归档 · ${countCards(scope).all} 卡`),
+            h('span', { style: styles.scopeItemMeta }, scope.error !== undefined ? '读取异常' : `已归档 · ${countCards(scope).cards} 卡`),
             )),
           ),
           h('div', { style: styles.spacer }),
