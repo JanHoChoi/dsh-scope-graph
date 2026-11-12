@@ -124,7 +124,8 @@ export function apply(ctx, config = {}) {
             return
           }
           try {
-            json(res, 200, { ok: true, ...(await doctor(root)) })
+            const scope = new URL(req.url ?? '/', 'http://localhost').searchParams.get('scope') ?? undefined
+            json(res, 200, { ok: true, ...(await doctor(root, scope === undefined ? {} : { scope })) })
           } catch (error) {
             failure(res, error)
           }

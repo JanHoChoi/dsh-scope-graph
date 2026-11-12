@@ -308,3 +308,23 @@ test('dispatches scope_delete through runAction', () => withRoot(async root => {
   await runAction(root, { action: 'scope_delete', scope: 'ui' })
   await assert.rejects(() => readScope(root, 'ui'), error => error.code === 'not-found')
 }))
+
+test('doctor filters results to one scope', () => withRoot(async root => {
+  await createScope(root, { id: 'alpha', title: 'Alpha' })
+  await createScope(root, { id: 'beta', title: 'Beta' })
+  for (const id of ['alpha', 'beta']) {
+    const file = join(root, 'scopes', id, 'scope.yaml')
+    await writeFile(file, `${await readFile(file, 'utf8')}extra: 1\n`)
+  }
+
+  const all = await doctor(root)
+  assert.equal(all.warnings.filter(item => item.message.includes('未知字段 extra')).length, 2)
+
+  const only = await doctor(root, { scope: 'alpha' })
+  assert.equal(only.scope, 'alpha')
+  const scoped = only.warnings.filter(item => item.message.includes('未知字段 extra'))
+  assert.equal(scoped.length, 1)
+  assert.ok(scoped[0].file.replace(/\\/g, '/').includes('/scopes/alpha/'))
+  assert.deepEqual(only.errors, [])
+  await assert.rejects(() => doctor(root, { scope: 'Bad' }), error => error.code === 'invalid-id')
+}))

@@ -486,8 +486,8 @@ window.__ModuleLoader__.load({
       const [focusedCardId, setFocusedCardId] = useState('')
       const [busy, setBusy] = useState(false)
       const [actionError, setActionError] = useState('')
-      const [doctorReport, setDoctorReport] = useState(null)
-      const [showDoctor, setShowDoctor] = useState(false)
+      const [doctorReports, setDoctorReports] = useState({})
+      const [doctorView, setDoctorView] = useState('')
       const [dialog, setDialog] = useState(null)
       const [draft, setDraft] = useState({})
       const [width, setWidth] = useState(0)
@@ -649,19 +649,24 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function runDoctor() {
-        if (showDoctor) {
-          setShowDoctor(false)
+      async function runDoctor(mode = 'all') {
+        if (doctorView === mode) {
+          setDoctorView('')
           return
         }
+        const scopeId = mode === 'scope' ? current?.id : undefined
+        const query = scopeId === undefined ? '' : `?scope=${encodeURIComponent(scopeId)}`
         try {
-          const response = await fetch('/scope-graph/api/doctor', { cache: 'no-store' })
+          const response = await fetch(`/scope-graph/api/doctor${query}`, { cache: 'no-store' })
           const body = await response.json()
-          setDoctorReport(body)
-          setShowDoctor(true)
+          setDoctorReports(previous => ({ ...previous, [mode]: { ...body, scopeId } }))
+          setDoctorView(mode)
         } catch (doctorError) {
-          setDoctorReport({ ok: false, errors: [{ message: String(doctorError?.message ?? doctorError) }], warnings: [] })
-          setShowDoctor(true)
+          setDoctorReports(previous => ({
+            ...previous,
+            [mode]: { ok: false, scopeId, errors: [{ message: String(doctorError?.message ?? doctorError) }], warnings: [] },
+          }))
+          setDoctorView(mode)
         }
       }
 
@@ -890,9 +895,10 @@ window.__ModuleLoader__.load({
       }
 
       function doctorBanner() {
-        if (!showDoctor || doctorReport === null) return null
-        const errors = doctorReport.errors ?? []
-        const warnings = doctorReport.warnings ?? []
+        if (doctorView === '' || doctorReports[doctorView] === undefined) return null
+        const report = doctorReports[doctorView]
+        const errors = report.errors ?? []
+        const warnings = report.warnings ?? []
         const items = [...errors.map(item => ({ ...item, level: 'error' })), ...warnings.map(item => ({ ...item, level: 'warn' }))]
         return h('div', {
           style: {
@@ -903,12 +909,12 @@ window.__ModuleLoader__.load({
         },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 } },
           h('span', { style: { color: errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, ICONS.doctor(14)),
-          h('span', null, `doctor：${errors.length} 个错误，${warnings.length} 个警告`),
+          h('span', null, `${doctorView === 'scope' ? `doctor · 当前 scope${report.scopeId ? `（${report.scopeId}）` : ''}` : 'doctor · 全部'}：${errors.length} 个错误，${warnings.length} 个警告`),
           h('span', { style: styles.spacer }),
-          h('button', { type: 'button', style: { ...styles.button, height: 24, padding: '0 8px' }, onClick: () => setShowDoctor(false) }, '收起'),
+          h('button', { type: 'button', style: { ...styles.button, height: 24, padding: '0 8px' }, onClick: () => setDoctorView('') }, '收起'),
         ),
         items.length === 0
-          ? h('div', { style: styles.hint }, '没有发现问题。')
+          ? h('div', { style: styles.hint }, doctorView === 'scope' ? '当前 scope 没有发现问题。' : '没有发现问题。')
           : items.map((item, index) => h('div', { key: index, style: { display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 11, overflowWrap: 'anywhere' } },
             h('span', { style: { color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', flex: '0 0 auto' } }, item.level === 'error' ? '错误' : '警告'),
             item.file ? h('button', { type: 'button', style: { ...styles.crumbButton, fontFamily: MONO, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: () => openRawFile(item.file), title: item.file }, item.file) : null,
@@ -1194,11 +1200,12 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', style: styles.scopeChip, onClick: startNewScope }, '＋ 新建 scope'),
           h('span', { style: styles.spacer }),
           h('button', { type: 'button', style: styles.iconButton, title: '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
-          h('button', { type: 'button', style: styles.iconButton, title: 'scope_doctor', onClick: runDoctor }, ICONS.doctor(13)),
+          h('button', { type: 'button', style: styles.iconButton, title: 'scope_doctor（全量）', onClick: () => runDoctor('all') }, ICONS.doctor(13)),
         )
       }
 
       function railView() {
+        const globalDoctor = doctorReports.all ?? null
         return h('div', { style: styles.rail },
           h('div', { style: styles.railHeader },
             h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.folder(15)),
@@ -1245,17 +1252,17 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.spacer }),
           h('button', {
             type: 'button',
-            style: { ...styles.doctorCard, ...(doctorReport !== null && (doctorReport.errors ?? []).length > 0 ? styles.doctorCardError : null) },
-            onClick: runDoctor,
+            style: { ...styles.doctorCard, ...(globalDoctor !== null && (globalDoctor.errors ?? []).length > 0 ? styles.doctorCardError : null) },
+            onClick: () => runDoctor('all'),
           },
-          h('span', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: doctorReport !== null && (doctorReport.errors ?? []).length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' } },
+          h('span', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: globalDoctor !== null && (globalDoctor.errors ?? []).length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' } },
             ICONS.doctor(12),
-            doctorReport === null
+            globalDoctor === null
               ? 'scope_doctor'
-              : `${(doctorReport.errors ?? []).length + (doctorReport.warnings ?? []).length} 项问题`,
+              : `${(globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length} 项问题`,
           ),
           h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } },
-            doctorReport === null ? '运行全量校验' : '查看文件路径'),
+            globalDoctor === null ? '运行全量校验' : '查看文件路径'),
           ),
           h('div', { style: styles.railFooter },
             h('button', { type: 'button', style: styles.newScopeButton, onClick: startNewScope },
