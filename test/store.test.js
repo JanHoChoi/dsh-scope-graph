@@ -5,18 +5,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runAction } from '../lib/actions.js'
 import {
-  archiveCard,
   archiveScope,
   createCard,
   createScope,
   doctor,
   listCards,
+  listScopes,
   readCard,
   readScope,
   readState,
   readYamlFile,
   splitCard,
   updateCard,
+  updateScope,
   writeNote,
   writeYamlFile,
 } from '../lib/store.js'
@@ -56,24 +57,21 @@ test('rejects dependency cycles', () => withRoot(async root => {
   )
 }))
 
-test('archives cards and scopes only from terminal states', () => withRoot(async root => {
+test('archives scopes only when every card is terminal', () => withRoot(async root => {
   await createScope(root, { id: 'demo', title: 'Demo' })
   await createCard(root, 'demo', { id: 'a', title: 'A' })
   await createCard(root, 'demo', { id: 'b', title: 'B', 'depends-on': ['a'] })
 
   await updateCard(root, 'demo', 'a', { state: 'done' })
-  await archiveCard(root, 'demo', 'a')
-
-  let cards = await listCards(root, 'demo')
-  assert.equal(cards.find(card => card.id === 'a').state, 'archived')
-  assert.equal(cards.find(card => card.id === 'b').ready, true)
+  await updateScope(root, 'demo', { state: 'done' })
   await assert.rejects(() => archiveScope(root, 'demo'), error => error.code === 'invalid-state')
 
-  await updateCard(root, 'demo', 'b', { state: 'done' })
-  await archiveCard(root, 'demo', 'b')
-  await updateCard(root, 'demo', 'b', { state: 'done' }).catch(() => {})
-  const scope = await readScope(root, 'demo')
-  assert.equal(scope.scope.state, 'active')
+  await updateCard(root, 'demo', 'b', { state: 'dropped' })
+  await archiveScope(root, 'demo')
+
+  const [scope] = await listScopes(root)
+  assert.equal(scope.archived, true)
+  assert.equal(scope.state, 'archived')
 }))
 
 test('writes note files and rejects duplicate references', () => withRoot(async root => {
@@ -129,9 +127,21 @@ test('dispatches UI actions through runAction', () => withRoot(async root => {
   await runAction(root, { action: 'scope_create', id: 'ui', title: 'UI' })
   await runAction(root, { action: 'card_create', scope: 'ui', id: 'a', title: 'A' })
   await runAction(root, { action: 'card_update', scope: 'ui', card: 'a', state: 'done' })
-  await runAction(root, { action: 'card_archive', scope: 'ui', card: 'a' })
   const cards = await listCards(root, 'ui')
-  assert.equal(cards[0].state, 'archived')
+  assert.equal(cards[0].state, 'done')
+  await assert.rejects(
+    () => runAction(root, { action: 'card_archive', scope: 'ui', card: 'a' }),
+    error => error.code === 'unknown-action',
+  )
+}))
+
+test('rejects the removed archived card state', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await createCard(root, 'demo', { id: 'a', title: 'A' })
+  await assert.rejects(
+    () => updateCard(root, 'demo', 'a', { state: 'archived' }),
+    error => error.code === 'invalid-field',
+  )
 }))
 
 test('rejects dropping a card with unfinished downstream', () => withRoot(async root => {
