@@ -171,7 +171,7 @@ notes:
 | `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖 |
 | `card_archive` | 标记 `archived` 并移动到 `cards/archived/`；要求状态为 `done` 或 `dropped` |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
-| `scope_doc` | 读取插件内置文档；topic 为 `notes` 或 `format`，不传返回目录 |
+| `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
 | `scope_config` | 读取或设置 root；设置时通过 configEditor 持久化到 profile 配置 |
 | `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
 
@@ -187,6 +187,16 @@ notes:
 人可以在任何时候修改任何字段、状态或 notes，也可以通过 UI 执行同一操作。插件不区分“仅人”与“允许 agent”的动作；哪些操作需要先问用户，由静态约定段与人的习惯决定。
 
 卡片的重入信息以 notes 为准。人结束一段工作前，应把决策、读过的文件、commit、未决问题与下一步写进 notes；插件不保存会话副本。
+
+### 人工确认
+
+工具不区分“仅人”与“允许 agent”的动作；确认点由静态约定段与 `GUIDE.md` 的 `workflow` 节承载。默认约定：
+
+- 卡片完成是“提交待确认”：agent 最多把卡片置为 `review` 并停止；人确认后，agent 才可以置为 `done`。确认的前提是 `done-criteria` 全部满足。
+- 一条用户指令默认只推进一张卡。“从 X 开始”表示把 X 做到 `review`；“继续”表示确认上一张并推进下一张；只有人明确说“不用确认”“一路做完”时才允许连续推进。
+- 提交的回复包含改动、证据、否掉的方案、下一张卡与风险；未确认前不触碰下游卡。
+- 写操作都要停下确认；只读检查不推进卡片，不设其他例外。
+- 静态约定段只放一行指针，完整规则以 `GUIDE.md` 的 `workflow` 节为唯一事实源。
 
 ## 上下文
 
@@ -211,6 +221,7 @@ notes:
 规则：
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
 - state 只写真实状态；done 仅当 done-criteria 全部满足。
+- 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
 - scope id 与 card id 创建后不改，改标题不动 id。
@@ -218,7 +229,7 @@ notes:
 
 ### 渐进式披露
 
-插件包内附 `GUIDE.md`，包含 `format`（文件格式与结构规则）与 `notes`（notes 写作标准）两节。`scope_doc(topic)` 读取对应正文；不传 topic 返回目录。静态约定段只保留摘要与指针。
+插件包内附 `GUIDE.md`，包含 `format`（文件格式与结构规则）、`notes`（notes 写作标准）与 `workflow`（人工确认与推进粒度）三节。`scope_doc(topic)` 读取对应正文；不传 topic 返回目录。静态约定段只保留摘要与指针。
 
 notes 标准的核心：一条 note 只记一个当前事实；同一事实不写两处；决策保留“选了什么、为什么、否掉了什么”；不写变更叙事、时间戳与工具调用流水；事实被推翻时就地改写或删除。完整正文以 `GUIDE.md` 为唯一事实源。
 
@@ -282,8 +293,9 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. 卡片归档后状态为 `archived` 且位于 `cards/archived/`；scope 在全部卡片归档后才能归档；归档不记录前一状态。
 6. better-sidebar 标签页显示 scope 与卡片；点击 note 打开对应文件；未安装 better-sidebar 时工具仍可用，宿主正常启动。
-7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准。
+7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
+9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。
 
 ## 待定
 
