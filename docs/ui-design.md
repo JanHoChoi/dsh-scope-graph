@@ -28,7 +28,9 @@
 | 强调、进行中 | `#6BA6F0` | `var(--dsw-alias-state-business-primary)` |
 | 可开始、成功 | `#4CC38A` | `var(--dsw-alias-state-success-primary)` |
 | 阻塞、警告 | `#E0A458` | `var(--dsw-alias-state-warn-primary)` |
-| 完成、放弃与已归档（scope） | `#8A9099` | `var(--dsw-alias-label-tertiary)` |
+| 完成（scope） | `#4CC38A` | `var(--dsw-alias-state-success-primary)` |
+| 放弃（scope） | `#EF5F65` | `var(--dsw-alias-state-error-primary)` |
+| 已归档标记 | `#8A9099` | `var(--dsw-alias-label-tertiary)` |
 | 错误、危险 | `#EF5F65` | `var(--dsw-alias-state-error-primary)` |
 | 待办、空闲 | 无 | `var(--dsw-alias-state-idle-primary)` |
 | 主按钮底 | `#ECEDEF` | `var(--dsw-alias-brand-primary)` |
@@ -49,18 +51,20 @@
 
 | 对象 | 状态 | 文案 | 颜色 token |
 | --- | --- | --- | --- |
-| Scope | `active` | 活跃 | `--dsw-alias-state-success-primary` |
-| Scope | `paused` | 暂停 | `--dsw-alias-state-warn-primary` |
-| Scope | `done` | 完成 | `--dsw-alias-label-tertiary` |
-| Scope | `abandoned` | 放弃 | `--dsw-alias-label-tertiary` |
-| Card | `todo` | 待办 | `--dsw-alias-state-idle-primary` |
-| Card | `doing` | 进行中 | `--dsw-alias-state-business-primary` |
-| Card | `review` | 待确认 | `--dsw-alias-state-warn-primary` |
-| Card | `done` | 已完成 | `--dsw-alias-state-success-primary` |
-| Card | `dropped` | 已丢弃 | `--dsw-alias-state-error-primary` |
+| Scope | `active` | active | `--dsw-alias-state-business-primary` |
+| Scope | `paused` | paused | `--dsw-alias-state-warn-primary` |
+| Scope | `done` | done | `--dsw-alias-state-success-primary` |
+| Scope | `abandoned` | abandoned | `--dsw-alias-state-error-primary` |
+| Card | `todo` | todo | `--dsw-alias-state-idle-primary` |
+| Card | `doing` | doing | `--dsw-alias-state-business-primary` |
+| Card | `review` | review | `--dsw-alias-state-warn-primary` |
+| Card | `done` | done | `--dsw-alias-state-success-primary` |
+| Card | `dropped` | dropped | `--dsw-alias-state-error-primary` |
 | 派生 | 可开始 | 可开始 | `--dsw-alias-state-success-primary` |
 | 派生 | 阻塞 | 阻塞（悬停提示“等待 N 张上游”） | `--dsw-alias-state-warn-primary` |
 
+- scope 的完成与放弃使用结果色；归档优先级更高，已归档 scope 用中性 `archived` 标记取代状态色与状态 pill。左栏归档项压成灰点 + 单行标题，溢出时用 tooltip 补全标题，不重复卡片数。
+- scope 与卡片的状态文案都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
 - 派生状态只对未完结卡片显示：`blocked` 显示“阻塞”，`ready` 显示“可开始”；`done` 与 `dropped` 不再加派生 pill，状态行已经表达。
 - 派生状态优先级：阻塞 > 可开始；都不满足时不显示。
 - 已完结指 `done` 或 `dropped`；这两种卡片整卡不再降低透明度，只用弱化标题色（`label-secondary`）表达，避免小字对比度不足。
@@ -132,10 +136,10 @@
 ## 卡片详情
 
 - 详情是独立视图，与卡片图互斥：进入后主区整块换成详情，顶部是带返回箭头面包屑（“scope 名 / 卡片图 / 卡片详情”）；底部工作台里不再把详情挂到图下面。
-- 头部：面包屑 12px、标题 20/600、状态 pill（`review` 时用警示色，文案“待确认”）、可开始或阻塞的派生 pill、元信息行（等宽 id、“验收 N 条”、“note N 条”、“上游 N · 下游 N”）。
+- 头部：面包屑 12px、标题 20/600、状态 pill（`review` 时用警示色，文案 `review`）、可开始或阻塞的派生 pill、元信息行（等宽 id、“验收 N 条”、“note N 条”、“上游 N · 下游 N”）。
 - 正文分区：目标（13px 正文）、验收标准（每条一行 13px 正文，前面 5px 中性圆点）、依赖关系（上游、下游各一行：状态点 + 13px 标题 + 11px 等宽 id，点击进入对应卡片）、Notes（摘要 12px + 文件 chip 或“内联” + 右侧箭头；带文件的整行可点开）、同 scope 其他卡片（状态点 + 标题 + id + 派生状态，点击进入）。
 - 数据模型只有 `done-criteria` 字符串数组，没有逐条完成状态，所以验收标准只显示条目数与列表，不画可勾选复选框；设计稿里的“验收 1/3”与“创建于”需要新增字段，属于非目标，等 Host 数据模型变化后再做。
-- 底部操作栏固定在详情底部：左侧状态选择器（状态点 + 中文文案 + 下拉箭头，展开后列出全部卡片状态，丢弃选项在仍有未完成下游时禁用并提示原因），右侧“写 note”与主按钮。主按钮在 `review` 时为“确认完成”（人确认动作，点击后置 `done`），其他未完结状态为“标记完成”。卡片没有归档按钮。
+- 底部操作栏固定在详情底部：左侧状态选择器（状态点 + 英文状态值 + 下拉箭头，展开后列出全部卡片状态，丢弃选项在仍有未完成下游时禁用并提示原因），右侧“写 note”与主按钮。主按钮在 `review` 时为“确认完成”（人确认动作，点击后置 `done`），其他未完结状态为“标记完成”。卡片没有归档按钮。
 - 丢弃、归档 scope、删除 scope 属于破坏性操作：点击后弹确认对话框，写明影响（例如“仍有 2 张下游未完成”），确认后才提交；放弃 scope 与标记完成不弹确认。失败时在操作附近显示错误，不放到顶部工具条。
 - 返回卡片图时保留纵向滚动位置与选中卡片。
 - 未配置 root 时用独立对话框（设计稿 03）：标题“Scope Graph · 设置 root”、说明文字、目录行（未选择目录 + “浏览…”）、“纯本地，不联网”提示、底部“取消”“选择目录”；关闭或取消后主区保留“还没有选择数据目录”的引导面板。
@@ -151,7 +155,7 @@
 ## 图标操作
 
 - scope 标题栏常显一组 26px 图标按钮：恢复/暂停（双态）、标记完成、放弃 scope、归档 scope；已归档 scope 额外显示红色垃圾桶的删除按钮，非当前状态可用的按钮置灰。
-- 可用状态：恢复/暂停仅 `active`、`paused`；标记完成仅 `active`、`paused`；放弃在 `active`、`paused`、`done`；归档在 `done`、`abandoned` 且全部卡片终态。不可用时按钮 40% 透明度、`cursor: not-allowed`，使用 `aria-disabled` 而非原生 `disabled`，保证 tooltip 可见。
+- 可用状态：恢复/暂停中，`active` 显示暂停、点击置 `paused`，`paused`、`done`、`abandoned` 显示恢复、点击置 `active`；标记完成仅 `active`、`paused`；放弃在 `active`、`paused`、`done`；归档在 `done`、`abandoned` 且全部卡片终态。不可用时按钮 40% 透明度、`cursor: not-allowed`，使用 `aria-disabled` 而非原生 `disabled`，保证 tooltip 可见。
 - tooltip 写行为或原因：可用时写“把 scope 状态设为 …”或“把 scope 目录移到 archived/”；不可用时写“当前状态为「…」，不能…”或“仍有 N 张卡片未完结”；已归档写“已归档 scope 不可修改状态”。
 - 恢复/暂停、标记完成与放弃不弹二次确认；删除 scope 与归档 scope 仍弹确认对话框。
 - `⋯` 菜单已移除，新建 scope 与选择数据目录只在左侧栏提供。

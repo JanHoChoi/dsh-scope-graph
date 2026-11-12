@@ -328,3 +328,14 @@ test('doctor filters results to one scope', () => withRoot(async root => {
   assert.deepEqual(only.errors, [])
   await assert.rejects(() => doctor(root, { scope: 'Bad' }), error => error.code === 'invalid-id')
 }))
+
+test('scope state returns to active from done and abandoned', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  await updateScope(root, 'demo', { state: 'done' })
+  await updateScope(root, 'demo', { state: 'active' })
+  assert.equal((await readScope(root, 'demo')).scope.state, 'active')
+
+  await updateScope(root, 'demo', { state: 'abandoned' })
+  await updateScope(root, 'demo', { state: 'active' })
+  assert.equal((await readScope(root, 'demo')).scope.state, 'active')
+}))

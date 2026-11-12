@@ -6,17 +6,17 @@ window.__ModuleLoader__.load({
     const { useEffect, useRef, useState } = React
 
     const CARD_LABELS = {
-      todo: '待办',
-      doing: '进行中',
-      review: '待确认',
-      done: '已完成',
-      dropped: '已丢弃',
+      todo: 'todo',
+      doing: 'doing',
+      review: 'review',
+      done: 'done',
+      dropped: 'dropped',
     }
     const SCOPE_LABELS = {
-      active: '活跃',
-      paused: '暂停',
-      done: '完成',
-      abandoned: '放弃',
+      active: 'active',
+      paused: 'paused',
+      done: 'done',
+      abandoned: 'abandoned',
     }
     const CARD_COLORS = {
       todo: 'var(--dsw-alias-state-idle-primary)',
@@ -26,10 +26,10 @@ window.__ModuleLoader__.load({
       dropped: 'var(--dsw-alias-state-error-primary)',
     }
     const SCOPE_COLORS = {
-      active: 'var(--dsw-alias-state-success-primary)',
+      active: 'var(--dsw-alias-state-business-primary)',
       paused: 'var(--dsw-alias-state-warn-primary)',
-      done: 'var(--dsw-alias-label-tertiary)',
-      abandoned: 'var(--dsw-alias-label-tertiary)',
+      done: 'var(--dsw-alias-state-success-primary)',
+      abandoned: 'var(--dsw-alias-state-error-primary)',
     }
     const READY_COLOR = 'var(--dsw-alias-state-success-primary)'
     const BLOCKED_COLOR = 'var(--dsw-alias-state-warn-primary)'
@@ -983,7 +983,7 @@ window.__ModuleLoader__.load({
         const stateLabel = SCOPE_LABELS[current.state] || current.state
         const canMarkDone = current.state === 'active' || current.state === 'paused'
         const canAbandon = current.archived !== true && current.state !== 'abandoned'
-        const canTogglePause = current.archived !== true && (current.state === 'active' || current.state === 'paused')
+        const canChangeState = current.archived !== true
         const allSettled = cards.filter(item => item.error === undefined).every(item => item.state === 'done' || item.state === 'dropped')
         const canArchive = current.archived !== true && (current.state === 'done' || current.state === 'abandoned') && allSettled
         const openCards = cards.filter(item => item.error === undefined && item.state !== 'done' && item.state !== 'dropped').length
@@ -994,15 +994,16 @@ window.__ModuleLoader__.load({
         return h('div', { style: styles.header },
           h('div', { style: styles.headerRow },
             h('span', { style: styles.scopeTitle }, current.title || current.id),
-            pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
-            current.archived === true ? pill('已归档', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }) : null,
+            current.archived === true
+              ? pill('archived', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })
+              : pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
             h('span', { style: styles.spacer }),
             scopeActionButton({
-              label: current.state === 'paused' ? '恢复' : '暂停',
-              title: busy === true ? '操作进行中' : (canTogglePause ? (current.state === 'paused' ? '把 scope 状态恢复为 active' : '把 scope 状态设为 paused') : `${blockedReason}，不能暂停或恢复`),
-              icon: current.state === 'paused' ? ICONS.play : ICONS.pause,
-              disabled: busy || !canTogglePause,
-              onClick: () => call('scope_update', { scope: current.id, state: current.state === 'paused' ? 'active' : 'paused' }),
+              label: current.state === 'active' ? '暂停' : '恢复',
+              title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
+              icon: current.state === 'active' ? ICONS.pause : ICONS.play,
+              disabled: busy || !canChangeState,
+              onClick: () => call('scope_update', { scope: current.id, state: current.state === 'active' ? 'paused' : 'active' }),
             }),
             scopeActionButton({
               label: '标记完成',
@@ -1282,12 +1283,12 @@ window.__ModuleLoader__.load({
               type: 'button',
               style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
               onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board'); setMenu('') },
+              title: scope.error !== undefined ? scope.error : (scope.title || scope.id),
             },
             h('div', { style: styles.scopeItemRow },
-              statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
+              statusDot(scope.error !== undefined ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)', 6),
               h('span', { style: { ...styles.scopeItemName, ...styles.scopeItemNameIdle } }, scope.title || scope.id),
             ),
-            h('span', { style: styles.scopeItemMeta }, scope.error !== undefined ? '读取异常' : `已归档 · ${countCards(scope).cards} 卡`),
             )),
           ),
           h('div', { style: styles.spacer }),

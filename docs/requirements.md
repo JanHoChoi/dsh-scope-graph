@@ -249,11 +249,12 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 - 标签页包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，只放 `todo`、`doing`、`review`，`done` 与 `dropped` 收进“已完结”折叠区）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
 - 点击带文件的 note 时，用 better-sidebar 的编辑器打开对应文件。
 - `review` 状态的卡片在详情底栏显示“确认完成”主按钮，点击后置为 `done`；scope 头部显示待确认卡片数量。
-- 已归档 scope 固定显示「已归档」标记，同时保留 `done` 或 `abandoned` 状态；归档与否由 `archived` 标志派生。
+- 已归档 scope 以中性 `archived` 标记取代状态 pill 与状态色；左栏归档项只显示单行标题（溢出省略，悬停显示完整标题），不再重复卡片数与 `archived` 文字。归档与否由 `archived` 标志派生。
+- scope 与卡片的状态文本都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
 - scope 标题栏常显「标记完成」与「放弃 scope」图标按钮；可用时 tooltip 说明动作，不可用时置灰并由 tooltip 说明原因。
 - 标记完成仅在 `active` 或 `paused` 可用，点击直接把状态设为 `done`，不弹二次确认。
 - 放弃 scope 在 `active`、`paused`、`done` 可用，点击直接把状态设为 `abandoned`，不弹二次确认；已归档 scope 的 `state` 只读。
-- scope 标题栏还提供恢复/暂停双态按钮与归档按钮：恢复/暂停仅对 `active`、`paused` 生效，归档仅在状态为 `done` 或 `abandoned` 且全部卡片终态时可用；不可用时置灰并由 tooltip 说明原因。
+- scope 标题栏还提供恢复/暂停双态按钮与归档按钮：`active` 显示暂停，点击置 `paused`；`paused`、`done`、`abandoned` 显示恢复，点击置 `active`；归档仅在状态为 `done` 或 `abandoned` 且全部卡片终态时可用；不可用时置灰并由 tooltip 说明原因。
 - scope 的 `⋯` 菜单已移除；新建 scope 与选择数据目录只在左侧栏提供入口。
 - 已归档 scope 的删除入口使用垃圾桶图标并染危险色，保留二次确认；删除后该 scope 的卡片与 notes 一并移除。
 - 左下角 doctor 校验整个 root；scope 标题栏的 doctor 只校验当前 scope，两份报告分别保留，标题区分「全部」与「当前 scope」。
