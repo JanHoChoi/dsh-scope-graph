@@ -1,0 +1,159 @@
+# dsh-scope-graph 视觉与交互规范
+
+本文件是 UI 的视觉与交互事实源，行为与数据以 [requirements.md](requirements.md) 为准；两者冲突时先改需求文档。
+
+## 依据与约束
+
+- 目标稿：仓库根目录的 `design.pen`（提交 8786be2），三个 frame 分别是 Scope Board、Card Detail、Root Picker Dialog；设计稿只画了深色，本规范负责映射到宿主两套主题。
+- 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client.js` 的内联样式里。
+- 宿主 token 取值以 DSH 仓库的 `packages/client/ui-theme/src/styles/design-platform.css`、`base.css`、`gradient-shadow-text.css` 为准；浅色定义在 `design-platform.css` 167–266 行，深色在 285–379 行。
+- 设计稿里的十六进制值只作为对照记录，实现一律写 `var(--dsw-*)` 或基于它们派生。
+
+## 颜色 token
+
+| 用途 | 设计稿参考值 | 实现取值 |
+| --- | --- | --- |
+| 看板底 | `#121316` | `var(--dsw-alias-bg-base)` |
+| 左栏底 | `#17181C` | `var(--dsw-specific-sidebar-fill)` |
+| 泳道底 | `#15171B` | 深色 `color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-base))`；浅色 `color-mix(in srgb, var(--dsw-alias-label-primary) 5%, var(--dsw-alias-bg-base))` |
+| 卡片底 | `#23252B` | 深色 `color-mix(in srgb, var(--dsw-alias-label-primary) 9%, var(--dsw-alias-bg-base))`；浅色 `var(--dsw-alias-bg-base)` |
+| chip、图标按钮、状态选择器底 | `#1E2128` | `transparent`，用 1px `var(--dsw-alias-border-l1)` 表达边界 |
+| 悬停底 | 无 | `var(--dsw-alias-interactive-bg-hover)` |
+| 常规边框 | `#2C2F37` | `var(--dsw-alias-border-l1)` |
+| 强边框 | `#3A3E48` | `var(--dsw-alias-border-l2)` |
+| 主文字 | `#ECEDEF` | `var(--dsw-alias-label-primary)` |
+| 次文字 | `#9BA3AE` | `var(--dsw-alias-label-secondary)` |
+| 弱文字 | `#6D747F` | `var(--dsw-alias-label-tertiary)` |
+| 强调、进行中 | `#6BA6F0` | `var(--dsw-alias-state-business-primary)` |
+| 可开始、成功 | `#4CC38A` | `var(--dsw-alias-state-success-primary)` |
+| 阻塞、警告 | `#E0A458` | `var(--dsw-alias-state-warn-primary)` |
+| 已完成、已归档 | `#8A9099` | `var(--dsw-alias-label-tertiary)` |
+| 错误、危险 | `#EF5F65` | `var(--dsw-alias-state-error-primary)` |
+| 待办、空闲 | 无 | `var(--dsw-alias-state-idle-primary)` |
+| 主按钮底 | `#ECEDEF` | `var(--dsw-alias-brand-primary)` |
+| 主按钮文字 | `#15171B` | `var(--dsw-alias-bg-base)` |
+| 连线 | `#4E5A6E` | `color-mix(in srgb, var(--dsw-alias-label-tertiary) 55%, transparent)` |
+| 高亮连线 | 无 | `var(--dsw-alias-state-business-primary)` |
+| 骨架屏 | 无 | `var(--dsw-alias-bg-skeleton)` |
+
+设计稿里 chip 与图标按钮用 `#1E2128` 的抬升底，但宿主两套主题的 `bg-layer` 在浅色下与底色相同，抬升底无法通用，因此统一改成 `transparent` 加 1px 边框，再用悬停底色表达可点。
+
+浅色主题里 `--dsw-alias-bg-layer-1/2/3` 与 `bg-base` 同为 `neutral-bluish-00`，所以层级不能靠 layer 底色区分。泳道与卡片用 `label-primary` 的低比例混色表达：深色下卡片比泳道再亮一档，浅色下泳道压灰、卡片保持白色，两种主题都是“卡片浮在泳道上”。主题用 `document.body` 上的 `data-ds-dark-theme` 属性判断（宿主主题切换时会同步这个属性），判断结果只决定混色比例，不引入任何新颜色。
+
+不覆盖宿主滚动条，沿用宿主默认样式。
+
+## 状态语义
+
+状态一律“颜色 + 文字”双编码，不允许只靠颜色区分。
+
+| 对象 | 状态 | 文案 | 颜色 token |
+| --- | --- | --- | --- |
+| Scope | `active` | 活跃 | `--dsw-alias-state-success-primary` |
+| Scope | `paused` | 暂停 | `--dsw-alias-state-warn-primary` |
+| Scope | `done` | 完成 | `--dsw-alias-label-tertiary` |
+| Scope | `abandoned` | 放弃 | `--dsw-alias-label-tertiary` |
+| Scope | `archived` | 已归档 | `--dsw-alias-label-tertiary` |
+| Card | `todo` | 待办 | `--dsw-alias-state-idle-primary` |
+| Card | `doing` | 进行中 | `--dsw-alias-state-business-primary` |
+| Card | `review` | 待确认 | `--dsw-alias-state-warn-primary` |
+| Card | `done` | 已完成 | `--dsw-alias-state-success-primary` |
+| Card | `dropped` | 已丢弃 | `--dsw-alias-state-error-primary` |
+| Card | `archived` | 已归档 | `--dsw-alias-label-tertiary` |
+| 派生 | 可开始 | 可开始 | `--dsw-alias-state-success-primary` |
+| 派生 | 阻塞 | 阻塞（等待 N 张上游） | `--dsw-alias-state-warn-primary` |
+| 派生 | 已完成 | 已完成 | `--dsw-alias-label-tertiary` |
+
+- 派生状态只对进行中的卡片有意义：`blocked` 显示“阻塞”，`ready` 显示“可开始”，`done` 显示“已完成”；`dropped` 不再加派生 pill，只显示状态。
+- 派生状态优先级：阻塞 > 可开始 > 已完成；都不满足时不显示派生 pill。
+- 已完结指 `done` 或 `dropped`；这两种卡片整卡不再降低透明度，只用弱化标题色（`label-secondary`）表达，避免小字对比度不足。
+- 状态 pill：底 `color-mix(in srgb, <状态色> 14%, transparent)`，边框 `color-mix(in srgb, <状态色> 40%, transparent)`，文字用状态色；圆角 20，内边距 3px 8px，字号 11。
+- 派生 pill：透明底，1px 边框 `color-mix(in srgb, <状态色> 55%, transparent)`，文字用状态色，圆角 20，内边距 2px 8px，字号 11。
+- 说明文案用中文；状态 id、卡片 id、文件名才用等宽字体。
+
+## 版式与尺寸
+
+间距刻度：4、6、8、10、12、14、18、24。圆角：卡片、泳道、按钮、输入框 8；文件 chip 4；状态 pill 20；左栏 scope 项 8。
+
+| 元素 | 尺寸 |
+| --- | --- |
+| 左栏 | 宽 216，内边距 14px 12px，纵向间距 14，右侧 1px 分隔线 |
+| 左栏 scope 项 | 内边距 8px 10px，间距 5，圆角 8；选中态底 `color-mix(in srgb, var(--dsw-alias-label-primary) 7%, var(--dsw-specific-sidebar-fill))` + 1px 强边框 |
+| 主区头部 | 内边距 15px 18px，间距 10，底部 1px 分隔线 |
+| 主区内容 | 内边距 14px 18px，间距 12 |
+| 泳道 | 宽 188，圆角 8，1px 常规边框；泳道内卡片从 9px 处开始 |
+| 泳道间距 | 28（相邻卡片右边缘到左边缘 46） |
+| 卡片 | 宽 170，内边距 10px 12px，间距 6，圆角 8，1px 边框；同列卡片间距 10 |
+| 泳道头 | 高 16，间距 6，距泳道顶 9、左 9 |
+| 卡片目标文本 | 最多 2 行，超出省略 |
+| 卡片标题 | 最多 2 行，超出省略 |
+| 卡片图高度 | 随内容撑开，最小 200；超过可视高度时纵向滚动 |
+| 主区放下 3 列所需宽度 | 656（泳道 188 × 3 + 间距 28 × 2 + 内容内边距 36）；不足时卡片图横向滚动，不缩放、不压缩卡片 |
+
+- 响应式：容器宽度 ≥ 880 时显示左栏（216）加主区；< 880 时左栏收起，scope 选择改成顶部横排条（每项显示状态点、名称与“N 卡 · M 待办”，可横向滚动），root 路径与 doctor 入口留在顶部工具条，主区占满宽度。宽度用 `ResizeObserver` 监听容器，浏览器内置 API，不引入依赖。
+- 空态、加载、错误与 doctor banner 由 polish-states 定稿，但不得改变上面的尺寸与断点。
+
+按钮：高度 30（内边距 6px 12px），圆角 8，字号 12；主按钮 600 字重，次按钮 500。图标按钮 26 × 26，图标 12。输入框内边距 6px 8px，字号 12，圆角 8，底 `bg-base`，边框 `border-l2`。
+
+## 字体层级
+
+宿主最小字号 token 是 11px，设计稿里的 9–10.5px 统一上移到 11px；正文不小于 11px。
+
+| 层级 | 用法 | 字号 / 字重 / 行高 |
+| --- | --- | --- |
+| 板级标题 | scope 标题、详情页卡片标题 | 20 / 600 / 1.3（字号对齐 `--dsw-font-l-20`） |
+| 区块标题 | “卡片图”“Notes”“依赖关系” | 12 / 600 / 1.4 |
+| 卡片标题、左栏选中项 | 卡片名、scope 名 | 13 / 600 / 1.35 |
+| 左栏未选中项 | scope 名 | 13 / 500 / 1.35 |
+| 正文 | 详情目标、notes 正文、依赖行 | 13 / 400 / 1.6 |
+| 卡片目标、元信息 | 卡片 goal、计数、时间、说明 | 11 / 400 / 1.5 |
+| notes 摘要 | note 一行摘要 | 12 / 400 / 1.5 |
+| 等宽元信息 | 卡片 id、验收条数、依赖 id、文件名 | 11 / 400 / 1.4，字体 `var(--ds-font-family-code)` |
+| 按钮文字 | 全部按钮 | 12 / 500，主按钮 600 |
+| 状态药丸 | scope、卡片状态与派生状态 | 11 / 400 |
+
+字体族沿用宿主 `--dsw-font-family`（不重新声明）。
+
+## 卡片图
+
+- 一列一层依赖：第 1 层无上游，最后一层无下游；每列是一个泳道，泳道头写“第 N 层 · N 张”，卡片在泳道内从上到下排列。
+- 卡片结构：状态行（5px 状态点 + 11px 状态文案 + 右侧派生 pill）、13px 标题（2 行）、11px 目标（2 行）、底部元信息行（11px 等宽：上游依赖 id 或“无上游” + “验收 N 条”）。卡片上不再显示“卡片”徽标与 id，id 只放在 `title` 提示和详情页。
+- 卡片可点击进入详情；悬停时底色加深并显示手型，键盘 Tab 可聚焦，Enter 或空格进入详情。
+- 选中或进入详情的卡片：1px 边框换成 `state-business-primary`，并用 `box-shadow: 0 0 0 1px var(--dsw-alias-state-business-primary)` 补足视觉 2px，不能用改 `border-width` 的方式（会挤动内容）。
+- 连线：从上游卡片右边缘中点到下游卡片左边缘中点，三次贝塞尔，控制点水平偏移 23；默认 1px 弱色，选中卡片的上下游连线用 `state-business-primary` 且 1.5px。不画箭头。
+- 背景：不再重复父容器底色，不画点阵；用泳道底与边框区分。设计稿的点阵背景在浅色下几乎不可见，已废弃。
+- 层级不再用逐层染色表达；层级由列位置与泳道头表达，避免与状态色抢注意力。
+- 空列（某层没有卡片）不渲染泳道；最后一层末尾放“新建下游卡片”占位块：170 × 88，圆角 8，1px 强边框，居中放加号与两行说明（11px），点击预填当前 scope 并自动带上 `depends-on`。
+- 卡片图横向滚动，不提供缩放、拖拽或适应宽度；滚动容器保留 1px 边框与 8 圆角。
+
+## 卡片详情
+
+- 详情是独立视图，与卡片图互斥：进入后主区整块换成详情，顶部有“scope 名 / 卡片图”面包屑返回入口；底部工作台里不再把详情挂到图下面。
+- 头部：面包屑 12px、标题 20/600、状态 pill、派生 pill、元信息行（等宽 id、“验收 N 条”、“note N 条”）与右侧图标按钮（编辑、写 note）。
+- 正文分区：目标（13px 正文）、验收标准（每条一行 13px 正文，前面 5px 中性圆点）、依赖关系（上游、下游各一行：状态点 + 13px 标题 + 11px 等宽 id）、Notes（摘要 12px + 文件 chip 或“内联” + 右侧箭头；带文件的整行可点开）、同 scope 其他卡片（状态点 + 标题 + id + 派生状态 + 打开图标）。
+- 数据模型只有 `done-criteria` 字符串数组，没有逐条完成状态，所以验收标准只显示条目数与列表，不画可勾选复选框；设计稿里的“验收 1/3”与“创建于”需要新增字段，属于非目标，等 Host 数据模型变化后再做。
+- 底部操作栏固定在详情底部：左侧状态选择器（状态点 + 中文文案 + 下拉箭头，展开后列出全部卡片状态），右侧“归档”“写 note”“标记完成”（主按钮）。归档只在 `done` 或 `dropped` 时可用；`dropped` 在仍有未完成下游时禁用并说明原因；归档按钮对未完结卡片禁用。
+- 丢弃、归档 scope、放弃 scope 属于不可逆操作：点击后弹确认条或确认对话框，写明影响（例如“仍有 2 张下游未完成”），确认后才提交；失败时在操作附近显示错误，不放到顶部工具条。
+- 返回卡片图时保留滚动位置与选中卡片。
+- 未配置 root 时用独立对话框：说明 scope、卡片与 notes 存放在该目录、纯本地不联网、选好后可在设置里改，主按钮“选择目录”，次按钮“取消”。
+
+## 动效与可访问性
+
+- 只做 120ms 的 `ease` 过渡：悬停底色、选中描边、视图切换（透明度）。列表渲染、刷新、加载不做入场动画。
+- 尊重系统“减少动态效果”设置：`window.matchMedia('(prefers-reduced-motion: reduce)').matches` 为真时把过渡时长设为 0，不改变任何布局。
+- 没有纯颜色编码的信息；状态点旁边必须有文字。
+- 键盘：卡片、按钮、note 行可聚焦，聚焦时用 2px `state-business-primary` 轮廓、偏移 1px；Enter 与空格触发主要动作；Esc 关闭对话框与状态选择器。
+- 加载用 `bg-skeleton` 的占位块，不用“加载中…”文本；空态、错误态在 polish-states 里定稿。
+
+## 落地约定
+
+- 颜色只允许写 `var(--dsw-*)` 或由它们构成的 `color-mix()`；新增颜色前先查宿主 token 表。
+- 字号用上表数值；不得再出现 9px、10px、10.5px 的文本。
+- 间距只用上表刻度，不加任意值。
+- 保持内联样式写法，不引入 CSS 文件；需要伪类（hover、focus-visible）时用 React 状态或事件切换内联样式。
+- `client.js` 里的 `NODE` 常量改为 `{ width: 170, lane: 188, laneGap: 28, cardGap: 10, pad: 9 }`，字号与颜色从本文件的取值直接落到样式对象。
+
+## 不做
+
+- 拖拽编排、缩放控件、甘特图、复杂筛选与排序。
+- 自定义主题、浅色单独配色、点阵或网格背景。
+- 复杂动画系统与页面级过渡。
