@@ -17,6 +17,17 @@ window.__ModuleLoader__.load({
       dropped: 'var(--dsw-alias-state-error-primary)',
     }
 
+    const STATE_LABELS = {
+      todo: '待办',
+      doing: '进行中',
+      review: '待确认',
+      done: '已完成',
+      dropped: '已丢弃',
+      archived: '已归档',
+    }
+
+    const NODE = { width: 204, height: 126, gapX: 32, gapY: 20, pad: 18 }
+
     const styles = {
       root: {
         display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
@@ -98,6 +109,132 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-brand-primary)', fontSize: 11, textAlign: 'left',
       },
       list: { margin: '2px 0 6px', paddingLeft: 16 },
+      graph: {
+        position: 'relative',
+        overflow: 'auto',
+        margin: '6px 0 8px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: 8,
+        background: 'var(--dsw-alias-bg-base)',
+        backgroundImage: 'radial-gradient(circle, var(--dsw-alias-border-l1) 1px, transparent 1px)',
+        backgroundSize: '16px 16px',
+      },
+      graphCanvas: { position: 'relative' },
+      edgeLayer: { position: 'absolute', inset: 0, pointerEvents: 'none' },
+      edge: {
+        fill: 'none',
+        stroke: 'var(--dsw-alias-border-l2)',
+        strokeWidth: 1.5,
+        strokeDasharray: '4 4',
+      },
+      node: {
+        position: 'absolute',
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        borderStyle: 'solid',
+        borderWidth: 1,
+        borderColor: 'var(--dsw-alias-border-l2)',
+        borderRadius: 8,
+        background: 'var(--dsw-alias-bg-layer-1)',
+        cursor: 'pointer',
+      },
+      nodeSelected: {
+        borderWidth: 2,
+        borderColor: 'var(--dsw-alias-brand-primary)',
+      },
+      nodeSettled: { opacity: 0.62 },
+      nodeTop: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        flex: '1 1 auto',
+        minHeight: 0,
+        padding: '7px 9px 5px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+      },
+      nodeBadges: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
+      kindBadge: {
+        flex: '0 0 auto',
+        padding: '0 4px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 2,
+        fontSize: 9,
+        lineHeight: '14px',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      kindChip: {
+        flex: '0 1 auto',
+        minWidth: 0,
+        fontSize: 9,
+        lineHeight: '14px',
+        color: 'var(--dsw-alias-label-secondary)',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      },
+      nodeName: {
+        display: '-webkit-box',
+        WebkitBoxOrient: 'vertical',
+        WebkitLineClamp: 2,
+        overflow: 'hidden',
+        overflowWrap: 'anywhere',
+        fontWeight: 600,
+        fontSize: 12,
+        lineHeight: 1.3,
+        color: 'var(--dsw-alias-label-primary)',
+      },
+      nodeText: {
+        display: '-webkit-box',
+        WebkitBoxOrient: 'vertical',
+        WebkitLineClamp: 2,
+        overflow: 'hidden',
+        overflowWrap: 'anywhere',
+        marginTop: 1,
+        fontSize: 10,
+        lineHeight: 1.3,
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      nodeBar: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        flex: '0 0 auto',
+        height: 22,
+        padding: '0 8px',
+        borderTop: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-base)',
+        fontSize: 10,
+        color: 'var(--dsw-alias-label-secondary)',
+        overflow: 'hidden',
+      },
+      barDot: { width: 6, height: 6, borderRadius: 3, flex: '0 0 auto' },
+      barState: { flex: '0 0 auto', whiteSpace: 'nowrap' },
+      barHint: {
+        marginLeft: 'auto',
+        minWidth: 0,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      },
+      archivedGrid: { display: 'flex', gap: 6, flexWrap: 'wrap' },
+      archivedCard: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        minWidth: 160,
+        maxWidth: 220,
+        padding: '5px 7px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: 6,
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-secondary)',
+        cursor: 'pointer',
+        textAlign: 'left',
+      },
+      archivedTitle: { fontSize: 10, color: 'var(--dsw-alias-label-primary)', overflowWrap: 'anywhere' },
+      archivedMeta: { fontSize: 9, color: 'var(--dsw-alias-label-secondary)' },
     }
 
     function chip(text, color) {
@@ -143,28 +280,135 @@ window.__ModuleLoader__.load({
       return owner
     }
 
-    function groupLayers(cards) {
-      const active = cards.filter(card => card.error === undefined && card.state !== 'archived')
+    function tintFor(level) {
+      const strength = [8, 6.5, 5, 3.5][Math.min(level, 3)]
+      return `color-mix(in srgb, var(--dsw-alias-brand-primary) ${strength}%, var(--dsw-alias-bg-layer-1))`
+    }
+
+    function layoutGraph(cards) {
+      const active = cards.filter(card => card.error === undefined)
       const byId = new Map(active.map(card => [card.id, card]))
       const memo = new Map()
-      const layerOf = (id, seen) => {
+      const levelOf = (id, seen) => {
         if (memo.has(id)) return memo.get(id)
         if (seen.has(id)) return 0
         seen.add(id)
         const card = byId.get(id)
         if (card === undefined) return 0
-        const deps = card['depends-on'] ?? []
-        const value = deps.length === 0 ? 0 : Math.max(...deps.map(dep => layerOf(dep, seen))) + 1
-        memo.set(id, value)
-        return value
+        const deps = (card['depends-on'] ?? []).filter(dep => byId.has(dep))
+        const level = deps.length === 0 ? 0 : Math.max(...deps.map(dep => levelOf(dep, new Set(seen)))) + 1
+        memo.set(id, level)
+        return level
       }
       const groups = new Map()
+      const levelById = new Map()
       for (const card of active) {
-        const layer = layerOf(card.id, new Set())
-        if (!groups.has(layer)) groups.set(layer, [])
-        groups.get(layer).push(card)
+        const level = levelOf(card.id, new Set())
+        levelById.set(card.id, level)
+        if (!groups.has(level)) groups.set(level, [])
+        groups.get(level).push(card)
       }
-      return [...groups.entries()].sort((left, right) => left[0] - right[0])
+      const levels = [...groups.keys()].sort((left, right) => left - right)
+      const rows = Math.max(0, ...levels.map(level => groups.get(level).length))
+      const width = levels.length === 0 ? 0 : NODE.pad * 2 + levels.length * NODE.width + (levels.length - 1) * NODE.gapX
+      const height = rows === 0 ? 0 : NODE.pad * 2 + rows * NODE.height + (rows - 1) * NODE.gapY
+      const positions = new Map()
+      for (const level of levels) {
+        const items = groups.get(level)
+        const total = items.length * NODE.height + (items.length - 1) * NODE.gapY
+        const startY = NODE.pad + (height - NODE.pad * 2 - total) / 2
+        const x = NODE.pad + level * (NODE.width + NODE.gapX)
+        items.forEach((card, index) => positions.set(card.id, { x, y: startY + index * (NODE.height + NODE.gapY) }))
+      }
+      const edges = []
+      for (const card of active) {
+        const target = positions.get(card.id)
+        if (target === undefined) continue
+        for (const dep of card['depends-on'] ?? []) {
+          const source = positions.get(dep)
+          if (source === undefined) continue
+          const x1 = source.x + NODE.width
+          const y1 = source.y + NODE.height / 2
+          const x2 = target.x
+          const y2 = target.y + NODE.height / 2
+          const bend = Math.max(24, (x2 - x1) / 2)
+          edges.push({
+            key: `${dep}->${card.id}`,
+            d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+          })
+        }
+      }
+      return { width, height, positions, edges, levelById }
+    }
+
+    function nodeHint(card) {
+      const deps = card['depends-on'] ?? []
+      if (card.blocked) return deps.length === 1 ? '等 1 张上游' : `等 ${deps.length} 张上游`
+      if (card.ready) return '可开始'
+      if (deps.length > 0) return `依赖 ${deps.length} 张`
+      return ''
+    }
+
+    function ScopeNode({ card, position, level, selected, onSelect }) {
+      const settled = card.state === 'done' || card.state === 'dropped'
+      const hint = nodeHint(card)
+      return h('div', {
+        style: {
+          ...styles.node,
+          left: position.x,
+          top: position.y,
+          width: NODE.width,
+          height: NODE.height,
+          ...(selected ? styles.nodeSelected : null),
+          ...(settled ? styles.nodeSettled : null),
+        },
+        role: 'button',
+        tabIndex: 0,
+        title: `${card.title || card.id} · ${STATE_LABELS[card.state] || card.state}`,
+        onClick: () => onSelect(card.id),
+        onKeyDown: event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          onSelect(card.id)
+        },
+      },
+      h('div', { style: { ...styles.nodeTop, background: tintFor(level) } },
+        h('div', { style: styles.nodeBadges },
+          h('span', { style: styles.kindBadge }, '卡片'),
+          h('span', { style: styles.kindChip }, card.id),
+        ),
+        h('div', { style: styles.nodeName }, card.title || card.id),
+        card.goal ? h('div', { style: styles.nodeText }, card.goal) : null,
+      ),
+      h('div', { style: styles.nodeBar },
+        h('span', { style: { ...styles.barDot, background: COLORS[card.state] || 'var(--dsw-alias-label-secondary)' } }),
+        h('span', { style: styles.barState }, STATE_LABELS[card.state] || card.state),
+        hint !== '' ? h('span', { style: styles.barHint, title: hint }, hint) : null,
+      ),
+      )
+    }
+
+    function CardGraph({ cards, selected, onSelect }) {
+      const layout = layoutGraph(cards)
+      if (layout.positions.size === 0) return h('div', { style: styles.empty }, '没有可显示的卡片。')
+      return h('div', { style: styles.graph },
+        h('div', { style: { ...styles.graphCanvas, width: Math.max(layout.width, 1), height: Math.max(layout.height, 1) } },
+          h('svg', {
+            style: styles.edgeLayer,
+            width: layout.width,
+            height: layout.height,
+            viewBox: `0 0 ${layout.width} ${layout.height}`,
+          }, layout.edges.map(edge => h('path', { key: edge.key, d: edge.d, style: styles.edge }))),
+          cards.filter(card => layout.positions.has(card.id)).map(card => h(ScopeNode, {
+            key: card.id,
+            card,
+            position: layout.positions.get(card.id),
+            level: layout.levelById.get(card.id) ?? 0,
+            selected: card.id === selected,
+            onSelect,
+          })),
+        ),
+      )
     }
 
     function ScopeBoard(props) {
@@ -358,27 +602,17 @@ window.__ModuleLoader__.load({
           )
 
           const scopeNotes = noteEntries(withNoteOpener(current, openNote))
-          const layers = groupLayers(cards)
+          const activeCards = cards.filter(item => item.error === undefined && item.state !== 'archived')
           const archivedCards = cards.filter(item => item.archived === true || item.state === 'archived')
+          const errorCards = cards.filter(item => item.error !== undefined)
 
-          const cardBlocks = layers.map(([layer, items]) => h('div', { key: `l${layer}`, style: styles.layer },
-            h('div', { style: styles.layerTitle }, `层级 ${layer}`),
-            items.map(item => h('div', {
-              key: item.id,
-              style: item.id === selectedCard ? styles.cardActive : styles.card,
-              onClick: () => setSelectedCard(item.id === selectedCard ? '' : item.id),
-            },
-            h('span', { style: { ...styles.dot, background: COLORS[item.state] || 'var(--dsw-alias-label-secondary)' } }),
-            h('div', { style: styles.cardBody },
-              h('div', { style: styles.cardTitle }, item.title || item.id),
-              h('div', { style: styles.meta },
-                `${item.state}${item.blocked ? ' · blocked' : ''}${item.ready ? ' · ready' : ''}`,
-                (item['depends-on'] ?? []).length > 0 ? ` · 依赖 ${item['depends-on'].join(', ')}` : '',
-              ),
-            ),
-            )),
-          ))
+          const graphBlock = h(CardGraph, {
+            cards: activeCards,
+            selected: selectedCard,
+            onSelect: id => setSelectedCard(currentId => (currentId === id ? '' : id)),
+          })
 
+          let detailBlock = null
           if (card !== undefined) {
             const cardNoteList = noteEntries(withNoteOpener(card, openNote))
             const actions = h('span', { style: styles.actions },
@@ -389,7 +623,7 @@ window.__ModuleLoader__.load({
               card.state !== 'archived' && card.state !== 'dropped' ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'dropped' }) }, '丢弃') : null,
               (card.state === 'done' || card.state === 'dropped') ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_archive', { scope: current.id, card: card.id }) }, '归档卡片') : null,
             )
-            cardBlocks.push(h('div', { key: 'detail', style: styles.panel },
+            detailBlock = h('div', { key: 'detail', style: styles.panel },
               h('div', { style: styles.panelHead },
                 h('span', { style: styles.scopeTitle }, card.title || card.id),
                 chip(card.state, COLORS[card.state] || 'var(--dsw-alias-label-secondary)'),
@@ -404,20 +638,38 @@ window.__ModuleLoader__.load({
                 : null,
               cardNoteList.length > 0 ? h('div', { style: styles.meta }, cardNoteList) : null,
               actions,
-            ))
+            )
           }
 
           const archivedBlock = archivedCards.length > 0
             ? h('div', { key: 'archived', style: styles.panel },
               h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '已归档卡片')),
-              archivedCards.map(item => h('div', { key: item.id, style: styles.meta }, `${item.id} · ${item.title || ''}`)),
+              h('div', { style: styles.archivedGrid }, archivedCards.map(item => h('button', {
+                key: item.id,
+                type: 'button',
+                style: styles.archivedCard,
+                onClick: () => setSelectedCard(selectedCard === item.id ? '' : item.id),
+              },
+              h('span', { style: styles.kindBadge }, '已归档'),
+              h('span', { style: styles.archivedTitle }, item.title || item.id),
+              h('span', { style: styles.archivedMeta }, item.id),
+              ))),
+            )
+            : null
+
+          const errorBlock = errorCards.length > 0
+            ? h('div', { key: 'errors', style: styles.panel },
+              h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '读取异常的卡片')),
+              errorCards.map(item => h('div', { key: item.id, style: styles.meta }, `${item.id}：${item.error}`)),
             )
             : null
 
           children.push(section('', COLORS[current.state] || 'var(--dsw-alias-label-secondary)', current,
             h('div', null,
               scopeNotes.length > 0 ? h('div', { style: styles.meta }, scopeNotes) : null,
-              cardBlocks,
+              graphBlock,
+              detailBlock,
+              errorBlock,
               archivedBlock,
             ),
             scopeActions,
