@@ -6,6 +6,7 @@
 
 - 目标稿：仓库根目录的 `design.pen`（提交 8786be2），三个 frame 分别是 Scope Board、Card Detail、Root Picker Dialog；设计稿只画了深色，本规范负责映射到宿主两套主题。
 - 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client.js` 的内联样式里。
+- 图标是 vendored 的 lucide SVG path，来源、快照与许可见 [icons.md](icons.md)。
 - 宿主 token 取值以 DSH 仓库的 `packages/client/ui-theme/src/styles/design-platform.css`、`base.css`、`gradient-shadow-text.css` 为准；浅色定义在 `design-platform.css` 167–266 行，深色在 285–379 行。
 - 设计稿里的十六进制值只作为对照记录，实现一律写 `var(--dsw-*)` 或基于它们派生。
 

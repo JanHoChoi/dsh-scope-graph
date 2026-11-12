@@ -270,25 +270,40 @@ window.__ModuleLoader__.load({
       return mix(color, percent, 'transparent')
     }
 
-    function svgIcon(size, children) {
+    const ICON_PATHS = {
+      check: ['M20 6 9 17l-5-5'],
+      'chevron-down': ['m6 9 6 6 6-6'],
+      'chevron-left': ['m15 18-6-6 6-6'],
+      'chevron-right': ['m9 18 6-6-6-6'],
+      folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+      plus: ['M5 12h14', 'M12 5v14'],
+      'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
+      'shield-check': ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'm9 12 2 2 4-4'],
+      'text-align-start': ['M21 5H3', 'M15 12H3', 'M17 19H3'],
+      trash: ['M10 11v6', 'M14 11v6', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],
+      x: ['M18 6 6 18', 'm6 6 12 12'],
+    }
+
+    /** Render a vendored lucide icon: 24×24 grid with 2px currentColor stroke. */
+    function svgIcon(size, paths) {
       return h('svg', {
-        width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor',
-        strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-      }, children)
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      }, paths.map((d, index) => h('path', { key: index, d })))
     }
 
     const ICONS = {
-      plus: size => svgIcon(size, [h('path', { key: 'h', d: 'M8 3v10' }), h('path', { key: 'v', d: 'M3 8h10' })]),
-      refresh: size => svgIcon(size, [h('path', { key: 'a', d: 'M13 8a5 5 0 1 1-1.4-3.5' }), h('path', { key: 'b', d: 'M13 3v3.2h-3.2' })]),
-      doctor: size => svgIcon(size, [h('path', { key: 'a', d: 'M8 2.2l4.4 2v3.4c0 2.9-1.9 5-4.4 6.2-2.5-1.2-4.4-3.3-4.4-6.2V4.2l4.4-2z' }), h('path', { key: 'b', d: 'M6.1 8l1.4 1.4 2.5-2.6' })]),
-      folder: size => svgIcon(size, [h('path', { key: 'a', d: 'M2.5 4.6h4l1.4 1.4h5.6v6.4h-11z' })]),
-      close: size => svgIcon(size, [h('path', { key: 'a', d: 'M4.5 4.5l7 7M11.5 4.5l-7 7' })]),
-      back: size => svgIcon(size, [h('path', { key: 'a', d: 'M10 3.2L5.2 8l4.8 4.8' })]),
-      chevronRight: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.2 3.4L10.8 8l-4.6 4.6' })]),
-      chevronDown: size => svgIcon(size, [h('path', { key: 'a', d: 'M3.4 6.2L8 10.8l4.6-4.6' })]),
-      quote: size => svgIcon(size, [h('path', { key: 'a', d: 'M3 3.5h10M3 7h10M3 10.5h6' })]),
-      check: size => svgIcon(size, [h('path', { key: 'a', d: 'M3 8.4l3.1 3.1L13 4.6' })]),
-      open: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.5 3.5h6v6M12 4l-5.6 5.6' })]),
+      plus: size => svgIcon(size, ICON_PATHS.plus),
+      refresh: size => svgIcon(size, ICON_PATHS['refresh-cw']),
+      doctor: size => svgIcon(size, ICON_PATHS['shield-check']),
+      folder: size => svgIcon(size, ICON_PATHS.folder),
+      close: size => svgIcon(size, ICON_PATHS.x),
+      back: size => svgIcon(size, ICON_PATHS['chevron-left']),
+      chevronRight: size => svgIcon(size, ICON_PATHS['chevron-right']),
+      chevronDown: size => svgIcon(size, ICON_PATHS['chevron-down']),
+      quote: size => svgIcon(size, ICON_PATHS['text-align-start']),
+      check: size => svgIcon(size, ICON_PATHS.check),
+      trash: size => svgIcon(size, ICON_PATHS.trash),
     }
 
     function pill(text, color, options = {}) {
