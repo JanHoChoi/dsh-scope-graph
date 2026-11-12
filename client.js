@@ -163,6 +163,8 @@ window.__ModuleLoader__.load({
         border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)',
       },
+      iconButtonDisabled: { opacity: 0.4, cursor: 'not-allowed' },
+      iconButtonDanger: { color: 'var(--dsw-alias-state-error-primary)' },
       scopeBar: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
       scopeChip: {
         display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', cursor: 'pointer',
@@ -271,11 +273,21 @@ window.__ModuleLoader__.load({
     }
 
     const ICON_PATHS = {
+      archive: [
+        { type: 'rect', attrs: { width: '20', height: '5', x: '2', y: '3', rx: '1' } },
+        'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8',
+        'M10 12h4',
+      ],
       check: ['M20 6 9 17l-5-5'],
       'chevron-down': ['m6 9 6 6 6-6'],
       'chevron-left': ['m15 18-6-6 6-6'],
       'chevron-right': ['m9 18 6-6-6-6'],
       folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+      pause: [
+        { type: 'rect', attrs: { x: '14', y: '3', width: '5', height: '18', rx: '1' } },
+        { type: 'rect', attrs: { x: '5', y: '3', width: '5', height: '18', rx: '1' } },
+      ],
+      play: ['M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z'],
       plus: ['M5 12h14', 'M12 5v14'],
       'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
       'shield-check': ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'm9 12 2 2 4-4'],
@@ -285,11 +297,13 @@ window.__ModuleLoader__.load({
     }
 
     /** Render a vendored lucide icon: 24×24 grid with 2px currentColor stroke. */
-    function svgIcon(size, paths) {
+    function svgIcon(size, shapes) {
       return h('svg', {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
         strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-      }, paths.map((d, index) => h('path', { key: index, d })))
+      }, shapes.map((shape, index) => (typeof shape === 'string'
+        ? h('path', { key: index, d: shape })
+        : h(shape.type, { key: index, ...shape.attrs }))))
     }
 
     const ICONS = {
@@ -304,6 +318,9 @@ window.__ModuleLoader__.load({
       quote: size => svgIcon(size, ICON_PATHS['text-align-start']),
       check: size => svgIcon(size, ICON_PATHS.check),
       trash: size => svgIcon(size, ICON_PATHS.trash),
+      archive: size => svgIcon(size, ICON_PATHS.archive),
+      pause: size => svgIcon(size, ICON_PATHS.pause),
+      play: size => svgIcon(size, ICON_PATHS.play),
     }
 
     function pill(text, color, options = {}) {
@@ -711,20 +728,27 @@ window.__ModuleLoader__.load({
         call('card_update', { scope: current.id, card: card.id, state: next })
       }
 
-      function updateScope(next) {
-        const labels = { paused: '暂停', done: '标记完成', abandoned: '放弃', active: '恢复' }
-        const message = next === 'abandoned'
-          ? `放弃 scope「${current.title || current.id}」后不可恢复。`
-          : `将 scope「${current.title || current.id}」设为${labels[next] ?? next}？`
-        requestConfirm(`scope：${labels[next] ?? next}`, message, labels[next] ?? next, next === 'abandoned', () => call('scope_update', { scope: current.id, state: next }))
-      }
-
       function archiveScope() {
         requestConfirm('归档 scope', `归档「${current.title || current.id}」后从活跃列表移出，确定继续？`, '归档', false, () => call('scope_archive', { scope: current.id }))
       }
 
       function removeScope() {
         requestConfirm('删除 scope', `删除「${current.title || current.id}」会永久移除它的卡片与 notes，不可恢复。`, '删除', true, () => call('scope_delete', { scope: current.id }))
+      }
+
+      function scopeActionButton({ label, title, icon, danger, disabled, onClick }) {
+        return h('button', {
+          type: 'button',
+          style: {
+            ...styles.iconButton,
+            ...(danger === true ? styles.iconButtonDanger : null),
+            ...(disabled === true ? styles.iconButtonDisabled : null),
+          },
+          title,
+          'aria-label': label,
+          'aria-disabled': disabled === true ? 'true' : undefined,
+          onClick: disabled === true ? event => event.preventDefault() : onClick,
+        }, icon(13))
       }
 
       function startNewCard(dependencies = []) {
@@ -956,25 +980,67 @@ window.__ModuleLoader__.load({
 
       function scopeHeader() {
         const counts = countCards(current)
+        const stateLabel = SCOPE_LABELS[current.state] || current.state
+        const canMarkDone = current.state === 'active' || current.state === 'paused'
+        const canAbandon = current.archived !== true && current.state !== 'abandoned'
+        const canTogglePause = current.archived !== true && (current.state === 'active' || current.state === 'paused')
+        const allSettled = cards.filter(item => item.error === undefined).every(item => item.state === 'done' || item.state === 'dropped')
+        const canArchive = current.archived !== true && (current.state === 'done' || current.state === 'abandoned') && allSettled
+        const openCards = cards.filter(item => item.error === undefined && item.state !== 'done' && item.state !== 'dropped').length
+        const blockedReason = current.archived === true ? '已归档 scope 不可修改状态' : `当前状态为「${stateLabel}」`
+        const archiveReason = current.state !== 'done' && current.state !== 'abandoned'
+          ? `当前状态为「${stateLabel}」，不能归档`
+          : `仍有 ${openCards} 张卡片未完结`
         return h('div', { style: styles.header },
           h('div', { style: styles.headerRow },
             h('span', { style: styles.scopeTitle }, current.title || current.id),
             pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
             current.archived === true ? pill('已归档', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }) : null,
             h('span', { style: styles.spacer }),
+            scopeActionButton({
+              label: current.state === 'paused' ? '恢复' : '暂停',
+              title: busy === true ? '操作进行中' : (canTogglePause ? (current.state === 'paused' ? '把 scope 状态恢复为 active' : '把 scope 状态设为 paused') : `${blockedReason}，不能暂停或恢复`),
+              icon: current.state === 'paused' ? ICONS.play : ICONS.pause,
+              disabled: busy || !canTogglePause,
+              onClick: () => call('scope_update', { scope: current.id, state: current.state === 'paused' ? 'active' : 'paused' }),
+            }),
+            scopeActionButton({
+              label: '标记完成',
+              title: busy === true ? '操作进行中' : (canMarkDone ? '把 scope 状态设为 done' : `${blockedReason}，不能标记完成`),
+              icon: ICONS.check,
+              disabled: busy || !canMarkDone,
+              onClick: () => call('scope_update', { scope: current.id, state: 'done' }),
+            }),
+            scopeActionButton({
+              label: '放弃 scope',
+              title: busy === true ? '操作进行中' : (canAbandon ? '把 scope 状态设为 abandoned' : `${blockedReason}，不能放弃`),
+              icon: ICONS.trash,
+              disabled: busy || !canAbandon,
+              onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }),
+            }),
+            current.archived === true ? null : scopeActionButton({
+              label: '归档 scope',
+              title: busy === true ? '操作进行中' : (canArchive ? '把 scope 目录移到 archived/' : archiveReason),
+              icon: ICONS.archive,
+              disabled: busy || !canArchive,
+              onClick: archiveScope,
+            }),
+            current.archived === true ? scopeActionButton({
+              label: '删除 scope',
+              title: busy === true ? '操作进行中' : '永久删除该 scope 及其卡片与 notes',
+              icon: ICONS.trash,
+              danger: true,
+              disabled: busy,
+              onClick: removeScope,
+            }) : null,
             h('button', {
               type: 'button', style: styles.iconButton, title: '刷新', 'aria-label': '刷新',
               onClick: () => setReloadKey(value => value + 1), disabled: busy,
             }, ICONS.refresh(13)),
             h('button', {
-              type: 'button', style: styles.iconButton, title: 'scope_doctor', 'aria-label': 'scope_doctor',
-              onClick: runDoctor,
+              type: 'button', style: styles.iconButton, title: 'scope_doctor（当前 scope）', 'aria-label': 'scope_doctor（当前 scope）',
+              onClick: () => runDoctor('scope'),
             }, ICONS.doctor(13)),
-            h('button', {
-              type: 'button', style: styles.iconButton, title: '更多操作', 'aria-label': '更多操作',
-              onClick: () => setMenu(menu === 'scope' ? '' : 'scope'),
-            }, h('span', { style: { fontSize: 15, lineHeight: 1 } }, '⋯')),
-            menu === 'scope' ? scopeMenu() : null,
           ),
           current.goal ? h('div', { style: styles.goal }, current.goal) : null,
           h('div', { style: styles.metaRow },
@@ -986,31 +1052,6 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
             h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
           ),
-        )
-      }
-
-      function scopeMenu() {
-        if (menu !== 'scope') return null
-        const allSettled = cards.filter(item => item.error === undefined).every(item => item.state === 'done' || item.state === 'dropped')
-        const canArchive = (current.state === 'done' || current.state === 'abandoned') && allSettled
-        const item = (label, onClick, options = {}) => h('button', {
-          key: label,
-          type: 'button',
-          style: { ...styles.menuItem, ...(options.danger ? styles.menuItemDanger : null), ...(options.disabled ? styles.menuItemDisabled : null) },
-          onClick: options.disabled ? undefined : () => { setMenu(''); onClick() },
-          title: options.title,
-        }, label)
-        return h('div', { style: { ...styles.menu, right: 0, top: 30 } },
-          current.archived === true ? [item('删除 scope', removeScope, { danger: true })] : [
-            current.state === 'paused'
-              ? item('恢复', () => call('scope_update', { scope: current.id, state: 'active' }))
-              : item('暂停', () => call('scope_update', { scope: current.id, state: 'paused' })),
-            current.state === 'active' || current.state === 'paused' ? item('标记完成', () => updateScope('done')) : null,
-            current.state === 'active' || current.state === 'paused' ? item('放弃 scope', () => updateScope('abandoned'), { danger: true }) : null,
-            canArchive ? item('归档 scope', archiveScope) : null,
-          ],
-          item('新建 scope', startNewScope),
-          item('选择数据目录', chooseRoot),
         )
       }
 
@@ -1429,7 +1470,7 @@ window.__ModuleLoader__.load({
           collapsed ? collapsedBar() : null,
           ...body,
         ),
-        (menu === 'scope' || menu === 'state')
+        menu === 'state'
           ? h('div', { style: styles.menuOverlay, onClick: () => setMenu('') })
           : null,
         dialog !== null ? renderDialog() : null,

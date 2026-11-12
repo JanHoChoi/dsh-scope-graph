@@ -1,19 +1,19 @@
 # 图标资源
 
-`client.js` 的图标全部是 vendored 的 lucide SVG path，不引入 npm 图标依赖与构建步骤。
+`client.js` 的图标全部是 vendored 的 lucide 图标，不引入 npm 图标依赖与构建步骤。
 
 ## 来源
 
 - 项目：lucide（<https://lucide.dev>），仓库 <https://github.com/lucide-icons/lucide>。
 - 快照：提交 `c55aab36b553a7de50a0050e7042fd7b2d64664e`（2026-11-12，`main` 分支）。
 - 上游尚未发布带语义版本号的包，`packages/lucide/package.json` 的版本仍是 `0.0.1` 占位，因此用快照提交号标识版本。
-- 图标 path 以字符串数组存放在 `client.js` 的 `ICON_PATHS`，由 `svgIcon()` 渲染。
+- 图标由 path 字符串与 rect 形状组成，存放在 `client.js` 的 `ICON_PATHS`，由 `svgIcon()` 渲染。
 
 ## 渲染约定
 
 - 24×24 viewBox，`stroke-width: 2`，`currentColor`，圆头与圆角。
 - 尺寸由调用处传入，当前使用 10–15。
-- 新增图标时从 lucide 复制 path，不修改路径数据；同时更新本文件的快照提交号与清单。
+- 新增图标时从 lucide 复制 path 与 rect 形状，不修改几何数据；同时更新本文件的快照提交号与清单。
 
 ## 清单
 
@@ -30,6 +30,9 @@
 | note 索引 | `quote` | `text-align-start` | lucide 原创，ISC |
 | 完成 | `check` | `check` | Feather 衍生，MIT |
 | 放弃与删除 | `trash` | `trash` | Feather 衍生，MIT |
+| 归档 | `archive` | `archive` | lucide 原创，ISC |
+| 暂停 | `pause` | `pause` | lucide 原创，ISC |
+| 恢复 | `play` | `play` | lucide 原创，ISC |
 
 ## 许可
 
