@@ -3,21 +3,9 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useEffect, useState } = React
+    const { useEffect, useRef, useState } = React
 
-    const COLORS = {
-      active: 'var(--dsw-alias-brand-primary)',
-      paused: 'var(--dsw-alias-state-warn-primary)',
-      done: 'var(--dsw-alias-state-success-primary)',
-      abandoned: 'var(--dsw-alias-state-idle-primary)',
-      archived: 'var(--dsw-alias-label-secondary)',
-      todo: 'var(--dsw-alias-state-idle-primary)',
-      doing: 'var(--dsw-alias-brand-primary)',
-      review: 'var(--dsw-alias-state-warn-primary)',
-      dropped: 'var(--dsw-alias-state-error-primary)',
-    }
-
-    const STATE_LABELS = {
+    const CARD_LABELS = {
       todo: '待办',
       doing: '进行中',
       review: '待确认',
@@ -25,269 +13,342 @@ window.__ModuleLoader__.load({
       dropped: '已丢弃',
       archived: '已归档',
     }
-
-    const NODE = { width: 204, height: 126, gapX: 32, gapY: 20, pad: 18 }
+    const SCOPE_LABELS = {
+      active: '活跃',
+      paused: '暂停',
+      done: '完成',
+      abandoned: '放弃',
+      archived: '已归档',
+    }
+    const CARD_COLORS = {
+      todo: 'var(--dsw-alias-state-idle-primary)',
+      doing: 'var(--dsw-alias-state-business-primary)',
+      review: 'var(--dsw-alias-state-warn-primary)',
+      done: 'var(--dsw-alias-state-success-primary)',
+      dropped: 'var(--dsw-alias-state-error-primary)',
+      archived: 'var(--dsw-alias-label-tertiary)',
+    }
+    const SCOPE_COLORS = {
+      active: 'var(--dsw-alias-state-success-primary)',
+      paused: 'var(--dsw-alias-state-warn-primary)',
+      done: 'var(--dsw-alias-label-tertiary)',
+      abandoned: 'var(--dsw-alias-label-tertiary)',
+      archived: 'var(--dsw-alias-label-tertiary)',
+    }
+    const READY_COLOR = 'var(--dsw-alias-state-success-primary)'
+    const BLOCKED_COLOR = 'var(--dsw-alias-state-warn-primary)'
+    const ACCENT = 'var(--dsw-alias-state-business-primary)'
+    const MONO = 'var(--ds-font-family-code)'
+    const RAIL_WIDTH = 216
+    const DUAL_PANE_MIN = 880
+    const CARD = { width: 170, height: 138, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
 
     const styles = {
       root: {
-        display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
-        color: 'var(--dsw-alias-label-primary)',
-        background: 'var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base))',
-        fontSize: 12,
+        position: 'relative', display: 'flex', height: '100%', minHeight: 0, overflow: 'hidden',
+        color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-base)',
+        fontSize: 12, lineHeight: 1.5,
       },
-      header: {
-        display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px',
-        borderBottom: '1px solid var(--dsw-alias-border-l1)', flex: '0 0 auto', flexWrap: 'wrap',
+      rail: {
+        flex: `0 0 ${RAIL_WIDTH}px`, width: RAIL_WIDTH, display: 'flex', flexDirection: 'column',
+        gap: 14, padding: '14px 12px', boxSizing: 'border-box', overflow: 'hidden',
+        background: 'var(--dsw-specific-sidebar-fill)', borderRight: '1px solid var(--dsw-alias-border-l1)',
       },
-      title: { fontWeight: 600, fontSize: 13, flex: '1 1 auto' },
-      button: {
-        border: '1px solid var(--dsw-alias-border-l2)', background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)', borderRadius: 6,
-        padding: '2px 8px', cursor: 'pointer', fontSize: 11,
-      },
-      primary: {
-        border: '1px solid var(--dsw-alias-brand-primary)', background: 'transparent',
-        color: 'var(--dsw-alias-brand-primary)', borderRadius: 6,
-        padding: '2px 8px', cursor: 'pointer', fontSize: 11,
-      },
-      body: { overflow: 'auto', flex: '1 1 auto', padding: 8 },
-      scopeBar: { display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 },
-      scopeChip: {
-        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 999,
-        padding: '1px 8px', cursor: 'pointer', fontSize: 11, background: 'transparent',
+      railHeader: { display: 'flex', alignItems: 'center', gap: 7 },
+      railTitle: { fontSize: 13, fontWeight: 600, flex: '1 1 auto' },
+      railIconButton: {
+        display: 'grid', placeItems: 'center', width: 22, height: 22, padding: 0, cursor: 'pointer',
+        border: '1px solid transparent', borderRadius: 6, background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)',
       },
-      scopeChipActive: {
-        border: '1px solid var(--dsw-alias-brand-primary)', borderRadius: 999,
-        padding: '1px 8px', cursor: 'pointer', fontSize: 11, background: 'transparent',
-        color: 'var(--dsw-alias-brand-primary)',
+      rootChip: {
+        display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '6px 8px', cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', fontSize: 11, textAlign: 'left',
       },
-      panel: {
-        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8,
-        padding: 8, marginBottom: 8, background: 'var(--dsw-alias-bg-layer-1)',
+      rootPath: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      groupLabel: {
+        fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', letterSpacing: 0.5,
+        marginTop: 2,
       },
-      panelHead: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' },
-      scopeTitle: { fontWeight: 600, fontSize: 12, flex: '1 1 auto', overflowWrap: 'anywhere' },
-      goal: { color: 'var(--dsw-alias-label-secondary)', fontSize: 11, marginBottom: 6, overflowWrap: 'anywhere' },
-      layer: { marginTop: 6 },
-      layerTitle: { color: 'var(--dsw-alias-label-secondary)', fontSize: 10, marginBottom: 2 },
+      railList: { display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' },
+      scopeItem: {
+        display: 'flex', flexDirection: 'column', gap: 5, padding: '8px 10px', cursor: 'pointer',
+        border: '1px solid transparent', borderRadius: 8, background: 'transparent',
+        color: 'var(--dsw-alias-label-primary)', textAlign: 'left',
+      },
+      scopeItemActive: {
+        background: 'color-mix(in srgb, var(--dsw-alias-label-primary) 7%, var(--dsw-specific-sidebar-fill))',
+        border: '1px solid var(--dsw-alias-border-l2)',
+      },
+      scopeItemRow: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 },
+      scopeItemName: { flex: '1 1 auto', minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      scopeItemNameIdle: { fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' },
+      scopeItemMeta: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      doctorCard: {
+        display: 'flex', flexDirection: 'column', gap: 3, width: '100%', padding: '8px 10px', cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent', textAlign: 'left',
+      },
+      doctorCardError: {
+        borderColor: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent)',
+        background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)',
+      },
+      railFooter: { marginTop: 'auto' },
+      newScopeButton: {
+        display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '7px 10px', cursor: 'pointer',
+        border: '1px solid transparent', borderRadius: 8, background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', fontSize: 12, textAlign: 'left',
+      },
+      main: { flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+      header: { display: 'flex', flexDirection: 'column', gap: 10, padding: '15px 18px', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
+      headerRow: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+      scopeTitle: { fontSize: 20, fontWeight: 600, lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' },
+      goal: { fontSize: 13, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
+      metaRow: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
+      meta: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
+      spacer: { flex: '1 1 auto' },
+      body: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 18px' },
+      section: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
+      sectionHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+      sectionTitle: { fontSize: 12, fontWeight: 600 },
+      hint: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
+      legend: { display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' },
+      legendItem: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
+      dot: { width: 5, height: 5, borderRadius: 3, flex: '0 0 auto' },
+      graphScroll: { overflowX: 'auto', overflowY: 'hidden', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
+      graphCanvas: { position: 'relative' },
+      lane: { position: 'absolute', top: 0, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
+      laneHead: { position: 'absolute', display: 'flex', alignItems: 'center', gap: 6, height: 16, fontSize: 11, color: 'var(--dsw-alias-label-secondary)' },
+      laneHeadCount: { color: 'var(--dsw-alias-label-tertiary)' },
+      edgeLayer: { position: 'absolute', left: 0, top: 0, pointerEvents: 'none' },
       card: {
-        display: 'flex', alignItems: 'flex-start', gap: 6, padding: '4px 0',
-        borderTop: '1px solid var(--dsw-alias-border-l1)', cursor: 'pointer',
+        position: 'absolute', display: 'flex', flexDirection: 'column', gap: 6, boxSizing: 'border-box',
+        width: CARD.width, height: CARD.height, overflow: 'hidden', padding: '10px 12px',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, cursor: 'pointer',
+        outline: 'none', textAlign: 'left',
       },
-      cardActive: {
-        display: 'flex', alignItems: 'flex-start', gap: 6, padding: '4px 0',
-        borderTop: '1px solid var(--dsw-alias-border-l1)', cursor: 'pointer',
-        background: 'var(--dsw-alias-bg-layer-2)',
+      cardTop: { display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 },
+      cardState: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' },
+      cardTitle: {
+        display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
+        fontSize: 13, fontWeight: 600, lineHeight: 1.35, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)',
       },
-      dot: { width: 7, height: 7, borderRadius: 4, marginTop: 4, flex: '0 0 auto' },
-      cardBody: { minWidth: 0, flex: '1 1 auto' },
-      cardTitle: { fontSize: 11, overflowWrap: 'anywhere' },
-      meta: { color: 'var(--dsw-alias-label-secondary)', fontSize: 10, marginTop: 2, overflowWrap: 'anywhere' },
-      chip: {
-        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 999,
-        padding: '0 6px', fontSize: 9, lineHeight: '16px', flex: '0 0 auto',
+      cardGoal: {
+        display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
+        fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-tertiary)',
+      },
+      cardFooter: { marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)', minWidth: 0 },
+      cardFooterText: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      addTile: {
+        position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        gap: 2, boxSizing: 'border-box', width: CARD.width, height: CARD.tile, padding: 8, cursor: 'pointer',
+        border: '1px dashed var(--dsw-alias-border-l2)', borderRadius: 8, background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)',
       },
+      pill: { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 20, fontSize: 11, lineHeight: '16px', flex: '0 0 auto', whiteSpace: 'nowrap' },
+      pillDot: { width: 5, height: 5, borderRadius: 3 },
+      button: {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, height: 30,
+        padding: '0 12px', cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: 8, background: 'transparent', color: 'var(--dsw-alias-label-secondary)',
+        fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap',
+      },
+      buttonPrimary: {
+        border: '1px solid transparent', background: 'var(--dsw-alias-brand-primary)',
+        color: 'var(--dsw-alias-bg-base)', fontWeight: 600,
+      },
+      buttonDanger: {
+        border: '1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent)',
+        color: 'var(--dsw-alias-state-error-primary)',
+      },
+      buttonDisabled: { opacity: 0.45, cursor: 'not-allowed' },
+      iconButton: {
+        display: 'grid', placeItems: 'center', width: 26, height: 26, padding: 0, cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      scopeBar: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
+      scopeChip: {
+        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 20, background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', fontSize: 12, whiteSpace: 'nowrap',
+      },
+      scopeChipActive: { border: `1px solid ${ACCENT}`, color: 'var(--dsw-alias-label-primary)' },
+      noteList: { display: 'flex', flexDirection: 'column', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, overflow: 'hidden' },
+      noteRow: {
+        display: 'flex', alignItems: 'center', gap: 9, padding: '8px 12px', cursor: 'pointer',
+        border: 0, borderTop: '1px solid var(--dsw-alias-border-l1)', background: 'transparent',
+        color: 'var(--dsw-alias-label-primary)', textAlign: 'left', fontSize: 12, minWidth: 0,
+      },
+      noteRowFirst: { borderTop: 0 },
+      noteSummary: { flex: '1 1 auto', minWidth: 0, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      notePlain: { padding: '8px 12px', borderTop: '1px solid var(--dsw-alias-border-l1)', fontSize: 12, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
+      fileChip: {
+        display: 'inline-flex', alignItems: 'center', padding: '1px 6px', borderRadius: 4,
+        border: '1px solid var(--dsw-alias-border-l1)', fontSize: 11, fontFamily: MONO,
+        color: 'var(--dsw-alias-label-secondary)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+      },
+      archivedRow: {
+        display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '8px 12px', cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)', textAlign: 'left', fontSize: 11,
+      },
+      detailTop: { display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 18px', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
+      breadcrumb: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary)' },
+      crumbButton: { border: 0, background: 'transparent', padding: 0, cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)', fontSize: 12 },
+      detailTitleRow: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+      detailTitle: { fontSize: 20, fontWeight: 600, lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' },
+      detailBody: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 18px' },
+      detailSection: { display: 'flex', flexDirection: 'column', gap: 6 },
+      detailLabel: { fontSize: 12, fontWeight: 600, color: 'var(--dsw-alias-label-tertiary)' },
+      detailText: { fontSize: 13, lineHeight: 1.6, overflowWrap: 'anywhere' },
+      depRow: { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid var(--dsw-alias-border-l1)', minWidth: 0 },
+      depTitle: { flex: '1 1 auto', minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      depId: { fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)' },
+      actionBar: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderTop: '1px solid var(--dsw-alias-border-l1)' },
+      menu: {
+        position: 'absolute', zIndex: 21, minWidth: 168, padding: 4, background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8, display: 'flex', flexDirection: 'column',
+        boxShadow: 'var(--dsw-elevation-panel)',
+      },
+      menuOverlay: { position: 'absolute', inset: 0, zIndex: 20, background: 'transparent' },
+      menuItem: {
+        display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', cursor: 'pointer',
+        border: 0, borderRadius: 6, background: 'transparent', color: 'var(--dsw-alias-label-primary)',
+        fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap',
+      },
+      menuItemDanger: { color: 'var(--dsw-alias-state-error-primary)' },
+      menuItemDisabled: { opacity: 0.45, cursor: 'not-allowed' },
+      overlay: {
+        position: 'absolute', inset: 0, zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: 16, background: 'var(--dsw-alias-bg-mask-2)', boxSizing: 'border-box',
+      },
+      dialog: {
+        width: 'min(440px, 100%)', maxHeight: '100%', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 10,
+        padding: '14px 18px', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 12, boxShadow: 'var(--dsw-elevation-panel)',
+      },
+      dialogTitle: { display: 'flex', alignItems: 'center', gap: 8 },
+      dialogTitleText: { flex: '1 1 auto', fontSize: 13, fontWeight: 600 },
+      dialogText: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
+      field: { display: 'flex', flexDirection: 'column', gap: 4 },
+      fieldLabel: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
       input: {
         width: '100%', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)',
-        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 6,
-        color: 'var(--dsw-alias-label-primary)', padding: '3px 6px', fontSize: 11,
-        marginBottom: 4,
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8,
+        color: 'var(--dsw-alias-label-primary)', padding: '6px 8px', fontSize: 12,
       },
       textarea: {
-        width: '100%', boxSizing: 'border-box', minHeight: 60,
+        width: '100%', boxSizing: 'border-box', minHeight: 120, resize: 'vertical',
         background: 'var(--dsw-alias-bg-base)', border: '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: 6, color: 'var(--dsw-alias-label-primary)', padding: '3px 6px',
-        fontSize: 11, marginBottom: 4, resize: 'vertical',
+        borderRadius: 8, color: 'var(--dsw-alias-label-primary)', padding: '6px 8px', fontSize: 12,
       },
-      actions: { display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 },
-      empty: { color: 'var(--dsw-alias-label-secondary)', padding: 12, lineHeight: 1.6 },
-      error: { color: 'var(--dsw-alias-state-error-primary)', padding: 8, lineHeight: 1.6, overflowWrap: 'anywhere' },
-      noteLink: {
-        border: 0, background: 'transparent', padding: 0, cursor: 'pointer',
-        color: 'var(--dsw-alias-brand-primary)', fontSize: 11, textAlign: 'left',
+      dialogActions: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 },
+      errorText: { fontSize: 11, color: 'var(--dsw-alias-state-error-primary)', overflowWrap: 'anywhere' },
+      emptyBox: {
+        display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, padding: '16px 18px',
+        border: '1px dashed var(--dsw-alias-border-l2)', borderRadius: 8, color: 'var(--dsw-alias-label-secondary)',
       },
-      list: { margin: '2px 0 6px', paddingLeft: 16 },
-      graph: {
-        position: 'relative',
-        overflow: 'auto',
-        margin: '6px 0 8px',
-        border: '1px solid var(--dsw-alias-border-l1)',
-        borderRadius: 8,
-        background: 'var(--dsw-alias-bg-base)',
-        backgroundImage: 'radial-gradient(circle, var(--dsw-alias-border-l1) 1px, transparent 1px)',
-        backgroundSize: '16px 16px',
-      },
-      graphCanvas: { position: 'relative' },
-      edgeLayer: { position: 'absolute', inset: 0, pointerEvents: 'none' },
-      edge: {
-        fill: 'none',
-        stroke: 'var(--dsw-alias-border-l2)',
-        strokeWidth: 1.5,
-        strokeDasharray: '4 4',
-      },
-      node: {
-        position: 'absolute',
-        display: 'flex',
-        flexDirection: 'column',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
-        borderStyle: 'solid',
-        borderWidth: 1,
-        borderColor: 'var(--dsw-alias-border-l2)',
-        borderRadius: 8,
-        background: 'var(--dsw-alias-bg-layer-1)',
-        cursor: 'pointer',
-      },
-      nodeSelected: {
-        borderWidth: 2,
-        borderColor: 'var(--dsw-alias-brand-primary)',
-      },
-      nodeSettled: { opacity: 0.62 },
-      nodeTop: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        flex: '1 1 auto',
-        minHeight: 0,
-        padding: '7px 9px 5px',
-        background: 'var(--dsw-alias-bg-layer-1)',
-      },
-      nodeBadges: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
-      kindBadge: {
-        flex: '0 0 auto',
-        padding: '0 4px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: 2,
-        fontSize: 9,
-        lineHeight: '14px',
-        color: 'var(--dsw-alias-label-secondary)',
-      },
-      kindChip: {
-        flex: '0 1 auto',
-        minWidth: 0,
-        fontSize: 9,
-        lineHeight: '14px',
-        color: 'var(--dsw-alias-label-secondary)',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      },
-      nodeName: {
-        display: '-webkit-box',
-        WebkitBoxOrient: 'vertical',
-        WebkitLineClamp: 2,
-        overflow: 'hidden',
-        overflowWrap: 'anywhere',
-        fontWeight: 600,
-        fontSize: 12,
-        lineHeight: 1.3,
-        color: 'var(--dsw-alias-label-primary)',
-      },
-      nodeText: {
-        display: '-webkit-box',
-        WebkitBoxOrient: 'vertical',
-        WebkitLineClamp: 2,
-        overflow: 'hidden',
-        overflowWrap: 'anywhere',
-        marginTop: 1,
-        fontSize: 10,
-        lineHeight: 1.3,
-        color: 'var(--dsw-alias-label-secondary)',
-      },
-      nodeBar: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 5,
-        flex: '0 0 auto',
-        height: 22,
-        padding: '0 8px',
-        borderTop: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-base)',
-        fontSize: 10,
-        color: 'var(--dsw-alias-label-secondary)',
-        overflow: 'hidden',
-      },
-      barDot: { width: 6, height: 6, borderRadius: 3, flex: '0 0 auto' },
-      barState: { flex: '0 0 auto', whiteSpace: 'nowrap' },
-      barHint: {
-        marginLeft: 'auto',
-        minWidth: 0,
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      },
-      archivedGrid: { display: 'flex', gap: 6, flexWrap: 'wrap' },
-      archivedCard: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        minWidth: 160,
-        maxWidth: 220,
-        padding: '5px 7px',
-        border: '1px solid var(--dsw-alias-border-l1)',
-        borderRadius: 6,
-        background: 'var(--dsw-alias-bg-base)',
-        color: 'var(--dsw-alias-label-secondary)',
-        cursor: 'pointer',
-        textAlign: 'left',
-      },
-      archivedTitle: { fontSize: 10, color: 'var(--dsw-alias-label-primary)', overflowWrap: 'anywhere' },
-      archivedMeta: { fontSize: 9, color: 'var(--dsw-alias-label-secondary)' },
+      skeleton: { height: 12, borderRadius: 4, background: 'var(--dsw-alias-bg-skeleton)' },
     }
 
-    function chip(text, color) {
-      return h('span', { style: { ...styles.chip, color, borderColor: color } }, text)
+    function mix(token, percent, base) {
+      return `color-mix(in srgb, ${token} ${percent}%, ${base})`
     }
 
-    function section(title, color, scope, children, actions) {
-      return h('div', { style: styles.panel },
-        h('div', { style: styles.panelHead },
-          h('span', { style: styles.scopeTitle }, scope.title || scope.id),
-          chip(scope.state || '?', color),
-          actions,
-        ),
-        scope.goal ? h('div', { style: styles.goal }, scope.goal) : null,
-        children,
+    function isDarkTheme() {
+      const body = globalThis.document?.body
+      return body !== undefined && body.hasAttribute('data-ds-dark-theme')
+    }
+
+    function surfaces(dark) {
+      return {
+        lane: mix('var(--dsw-alias-label-primary)', dark ? 4 : 5, 'var(--dsw-alias-bg-base)'),
+        card: dark ? mix('var(--dsw-alias-label-primary)', 9, 'var(--dsw-alias-bg-base)') : 'var(--dsw-alias-bg-base)',
+        hover: 'var(--dsw-alias-interactive-bg-hover)',
+        railActive: mix('var(--dsw-alias-label-primary)', 7, 'var(--dsw-specific-sidebar-fill)'),
+      }
+    }
+
+    function muted(color, percent) {
+      return mix(color, percent, 'transparent')
+    }
+
+    function svgIcon(size, children) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      }, children)
+    }
+
+    const ICONS = {
+      plus: size => svgIcon(size, [h('path', { key: 'h', d: 'M8 3v10' }), h('path', { key: 'v', d: 'M3 8h10' })]),
+      refresh: size => svgIcon(size, [h('path', { key: 'a', d: 'M13 8a5 5 0 1 1-1.4-3.5' }), h('path', { key: 'b', d: 'M13 3v3.2h-3.2' })]),
+      doctor: size => svgIcon(size, [h('path', { key: 'a', d: 'M8 2.2l4.4 2v3.4c0 2.9-1.9 5-4.4 6.2-2.5-1.2-4.4-3.3-4.4-6.2V4.2l4.4-2z' }), h('path', { key: 'b', d: 'M6.1 8l1.4 1.4 2.5-2.6' })]),
+      folder: size => svgIcon(size, [h('path', { key: 'a', d: 'M2.5 4.6h4l1.4 1.4h5.6v6.4h-11z' })]),
+      close: size => svgIcon(size, [h('path', { key: 'a', d: 'M4.5 4.5l7 7M11.5 4.5l-7 7' })]),
+      back: size => svgIcon(size, [h('path', { key: 'a', d: 'M10 3.2L5.2 8l4.8 4.8' })]),
+      chevronRight: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.2 3.4L10.8 8l-4.6 4.6' })]),
+      chevronDown: size => svgIcon(size, [h('path', { key: 'a', d: 'M3.4 6.2L8 10.8l4.6-4.6' })]),
+      quote: size => svgIcon(size, [h('path', { key: 'a', d: 'M3 3.5h10M3 7h10M3 10.5h6' })]),
+      archive: size => svgIcon(size, [h('path', { key: 'a', d: 'M2.6 5.6h10.8v7.8H2.6zM2 3h12v2.6H2zM6.5 8.4h3' })]),
+      open: size => svgIcon(size, [h('path', { key: 'a', d: 'M6.5 3.5h6v6M12 4l-5.6 5.6' })]),
+    }
+
+    function pill(text, color, options = {}) {
+      const solid = options.solid === true
+      return h('span', {
+        style: {
+          ...styles.pill,
+          color,
+          border: `1px solid ${muted(color, solid ? 40 : 55)}`,
+          background: solid ? muted(color, 14) : 'transparent',
+        },
+        title: options.title,
+      },
+        options.dot === true ? h('span', { style: { ...styles.pillDot, background: color } }) : null,
+        text,
       )
     }
 
-    function noteEntries(owner) {
-      const entries = owner.notes ?? []
-      return entries.map((entry, index) => {
-        if (typeof entry === 'string') {
-          return h('div', { key: `s${index}`, style: styles.meta }, `· ${entry}`)
-        }
-        return h('div', { key: `f${index}`, style: styles.meta },
-          '· ',
-          h('button', {
-            type: 'button',
-            style: styles.noteLink,
-            onClick: event => {
-              event.stopPropagation()
-              const open = owner.__openNote
-              if (open) open(entry.file)
-            },
-          }, entry.summary || entry.file),
-        )
-      })
+    function statusDot(color, size = 5) {
+      return h('span', { style: { width: size, height: size, borderRadius: size, background: color, flex: '0 0 auto' } })
     }
 
-    function withNoteOpener(owner, openNote) {
-      if (owner === null || typeof owner !== 'object') return owner
-      Object.defineProperty(owner, '__openNote', { value: openNote, enumerable: false, configurable: true })
-      return owner
+    function derivedPill(card) {
+      if (card === undefined || card.archived === true || card.error !== undefined) return null
+      if (card.state === 'done' || card.state === 'dropped') return null
+      if (card.blocked === true) {
+        const deps = card['depends-on'] ?? []
+        return pill('阻塞', BLOCKED_COLOR, { title: deps.length > 0 ? `等待 ${deps.length} 张上游` : '上游未完成' })
+      }
+      if (card.ready === true) return pill('可开始', READY_COLOR)
+      return null
     }
 
-    function tintFor(level) {
-      const strength = [8, 6.5, 5, 3.5][Math.min(level, 3)]
-      return `color-mix(in srgb, var(--dsw-alias-brand-primary) ${strength}%, var(--dsw-alias-bg-layer-1))`
+    function metaText(children) {
+      return h('span', { style: styles.meta }, children)
+    }
+
+    function formatDate(value) {
+      if (typeof value !== 'string' || value.length < 10) return ''
+      return value.slice(0, 10)
+    }
+
+    function countCards(scope) {
+      const cards = (scope?.cards ?? []).filter(card => card.error === undefined)
+      const active = cards.filter(card => card.archived !== true && card.state !== 'archived')
+      return {
+        all: cards.length,
+        cards: active.length,
+        done: active.filter(card => card.state === 'done').length,
+        todo: active.filter(card => card.state === 'todo').length,
+        notes: (scope?.notes ?? []).length,
+      }
     }
 
     function layoutGraph(cards) {
-      const active = cards.filter(card => card.error === undefined)
-      const byId = new Map(active.map(card => [card.id, card]))
+      const byId = new Map(cards.map(card => [card.id, card]))
       const memo = new Map()
       const levelOf = (id, seen) => {
         if (memo.has(id)) return memo.get(id)
@@ -301,131 +362,138 @@ window.__ModuleLoader__.load({
         return level
       }
       const groups = new Map()
-      const levelById = new Map()
-      for (const card of active) {
+      for (const card of cards) {
         const level = levelOf(card.id, new Set())
-        levelById.set(card.id, level)
         if (!groups.has(level)) groups.set(level, [])
         groups.get(level).push(card)
       }
       const levels = [...groups.keys()].sort((left, right) => left - right)
-      const rows = Math.max(0, ...levels.map(level => groups.get(level).length))
-      const width = levels.length === 0 ? 0 : NODE.pad * 2 + levels.length * NODE.width + (levels.length - 1) * NODE.gapX
-      const height = rows === 0 ? 0 : NODE.pad * 2 + rows * NODE.height + (rows - 1) * NODE.gapY
-      const positions = new Map()
+      if (levels.length === 0) return { width: 0, height: 0, lanes: [], placements: [], edges: [] }
+      const rows = Math.max(...levels.map(level => groups.get(level).length))
+      const cardsHeight = rows * CARD.height + Math.max(0, rows - 1) * CARD.cardGap
+      const lastLaneCards = groups.get(levels[levels.length - 1]).length
+      const lastLaneHeight = CARD.pad + CARD.head + lastLaneCards * CARD.height
+        + Math.max(0, lastLaneCards - 1) * CARD.cardGap + CARD.cardGap + CARD.tile + CARD.pad
+      const height = Math.max(
+        CARD.minHeight,
+        CARD.pad + CARD.head + cardsHeight + CARD.pad,
+        CARD.pad + CARD.head + cardsHeight + CARD.cardGap + CARD.tile + CARD.pad,
+        lastLaneHeight,
+      )
+      const width = levels.length * CARD.lane + Math.max(0, levels.length - 1) * CARD.laneGap
+      const placements = []
+      const lanes = []
       for (const level of levels) {
         const items = groups.get(level)
-        const total = items.length * NODE.height + (items.length - 1) * NODE.gapY
-        const startY = NODE.pad + (height - NODE.pad * 2 - total) / 2
-        const x = NODE.pad + level * (NODE.width + NODE.gapX)
-        items.forEach((card, index) => positions.set(card.id, { x, y: startY + index * (NODE.height + NODE.gapY) }))
+        const laneX = level * (CARD.lane + CARD.laneGap)
+        lanes.push({ level, x: laneX, count: items.length })
+        items.forEach((card, index) => {
+          placements.push({
+            card,
+            level,
+            x: laneX + CARD.pad,
+            y: CARD.pad + CARD.head + index * (CARD.height + CARD.cardGap),
+          })
+        })
       }
+      const positionById = new Map(placements.map(placement => [placement.card.id, placement]))
       const edges = []
-      for (const card of active) {
-        const target = positions.get(card.id)
-        if (target === undefined) continue
-        for (const dep of card['depends-on'] ?? []) {
-          const source = positions.get(dep)
+      for (const placement of placements) {
+        for (const dep of placement.card['depends-on'] ?? []) {
+          const source = positionById.get(dep)
           if (source === undefined) continue
-          const x1 = source.x + NODE.width
-          const y1 = source.y + NODE.height / 2
-          const x2 = target.x
-          const y2 = target.y + NODE.height / 2
-          const bend = Math.max(24, (x2 - x1) / 2)
+          const x1 = source.x + CARD.width
+          const y1 = source.y + CARD.height / 2
+          const x2 = placement.x
+          const y2 = placement.y + CARD.height / 2
+          const bend = Math.max(23, (x2 - x1) / 2)
           edges.push({
-            key: `${dep}->${card.id}`,
+            key: `${dep}->${placement.card.id}`,
+            source: dep,
+            target: placement.card.id,
             d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
           })
         }
       }
-      return { width, height, positions, edges, levelById }
+      return { width, height, lanes, placements, edges }
     }
 
-    function nodeHint(card) {
+    function CardNode({ placement, surface, selected, hovered, transition, onOpen, onHover, onFocusChange }) {
+      const [focused, setFocused] = React.useState(false)
+      const card = placement.card
+      const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
       const deps = card['depends-on'] ?? []
-      if (card.blocked) return deps.length === 1 ? '等 1 张上游' : `等 ${deps.length} 张上游`
-      if (card.ready) return '可开始'
-      if (deps.length > 0) return `依赖 ${deps.length} 张`
-      return ''
-    }
-
-    function ScopeNode({ card, position, level, selected, onSelect }) {
-      const settled = card.state === 'done' || card.state === 'dropped'
-      const hint = nodeHint(card)
+      const criteria = card['done-criteria'] ?? []
       return h('div', {
         style: {
-          ...styles.node,
-          left: position.x,
-          top: position.y,
-          width: NODE.width,
-          height: NODE.height,
-          ...(selected ? styles.nodeSelected : null),
-          ...(settled ? styles.nodeSettled : null),
+          ...styles.card,
+          left: placement.x,
+          top: placement.y,
+          background: surface.card,
+          backgroundImage: hovered ? 'linear-gradient(var(--dsw-alias-interactive-bg-hover), var(--dsw-alias-interactive-bg-hover))' : 'none',
+          borderColor: selected ? ACCENT : (hovered ? 'var(--dsw-alias-border-l2)' : 'var(--dsw-alias-border-l1)'),
+          boxShadow: selected ? `0 0 0 1px ${ACCENT}` : (focused ? `0 0 0 2px ${ACCENT}` : 'none'),
+          transition,
+          zIndex: 2,
         },
         role: 'button',
         tabIndex: 0,
-        title: `${card.title || card.id} · ${STATE_LABELS[card.state] || card.state}`,
-        onClick: () => onSelect(card.id),
+        'aria-label': `${card.title || card.id}，${CARD_LABELS[card.state] || card.state}`,
+        title: `${card.title || card.id} · ${CARD_LABELS[card.state] || card.state}`,
+        onClick: () => onOpen(card.id),
+        onMouseEnter: () => onHover(card.id),
+        onMouseLeave: () => onHover(''),
+        onFocus: () => { setFocused(true); onFocusChange(card.id) },
+        onBlur: () => { setFocused(false); onFocusChange('') },
         onKeyDown: event => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
-          onSelect(card.id)
+          onOpen(card.id)
         },
       },
-      h('div', { style: { ...styles.nodeTop, background: tintFor(level) } },
-        h('div', { style: styles.nodeBadges },
-          h('span', { style: styles.kindBadge }, '卡片'),
-          h('span', { style: styles.kindChip }, card.id),
-        ),
-        h('div', { style: styles.nodeName }, card.title || card.id),
-        card.goal ? h('div', { style: styles.nodeText }, card.goal) : null,
+      h('div', { style: styles.cardTop },
+        statusDot(color),
+        h('span', { style: styles.cardState }, CARD_LABELS[card.state] || card.state),
+        h('span', { style: styles.spacer }),
+        derivedPill(card),
       ),
-      h('div', { style: styles.nodeBar },
-        h('span', { style: { ...styles.barDot, background: COLORS[card.state] || 'var(--dsw-alias-label-secondary)' } }),
-        h('span', { style: styles.barState }, STATE_LABELS[card.state] || card.state),
-        hint !== '' ? h('span', { style: styles.barHint, title: hint }, hint) : null,
+      h('div', { style: styles.cardTitle }, card.title || card.id),
+      card.goal ? h('div', { style: styles.cardGoal }, card.goal) : null,
+      h('div', { style: styles.cardFooter },
+        h('span', { style: { ...styles.cardFooterText, flex: '1 1 auto', minWidth: 0 }, title: deps.join(', ') }, deps.length === 0 ? '无上游' : (deps.length === 1 ? deps[0] : `${deps[0]} +${deps.length - 1}`)),
+        criteria.length > 0 ? h('span', { style: { ...styles.cardFooterText, flex: '0 0 auto' } }, `验收 ${criteria.length} 条`) : null,
       ),
-      )
-    }
-
-    function CardGraph({ cards, selected, onSelect }) {
-      const layout = layoutGraph(cards)
-      if (layout.positions.size === 0) return h('div', { style: styles.empty }, '没有可显示的卡片。')
-      return h('div', { style: styles.graph },
-        h('div', { style: { ...styles.graphCanvas, width: Math.max(layout.width, 1), height: Math.max(layout.height, 1) } },
-          h('svg', {
-            style: styles.edgeLayer,
-            width: layout.width,
-            height: layout.height,
-            viewBox: `0 0 ${layout.width} ${layout.height}`,
-          }, layout.edges.map(edge => h('path', { key: edge.key, d: edge.d, style: styles.edge }))),
-          cards.filter(card => layout.positions.has(card.id)).map(card => h(ScopeNode, {
-            key: card.id,
-            card,
-            position: layout.positions.get(card.id),
-            level: layout.levelById.get(card.id) ?? 0,
-            selected: card.id === selected,
-            onSelect,
-          })),
-        ),
       )
     }
 
     function ScopeBoard(props) {
       const [data, setData] = useState({ loading: true })
       const [reloadKey, setReloadKey] = useState(0)
-      const [selectedScope, setSelectedScope] = useState('')
-      const [selectedCard, setSelectedCard] = useState('')
-      const [error, setError] = useState('')
+      const [selectedScopeId, setSelectedScopeId] = useState('')
+      const [view, setView] = useState('board')
+      const [selectedCardId, setSelectedCardId] = useState('')
+      const [hoveredCardId, setHoveredCardId] = useState('')
+      const [focusedCardId, setFocusedCardId] = useState('')
       const [busy, setBusy] = useState(false)
+      const [actionError, setActionError] = useState('')
       const [doctorReport, setDoctorReport] = useState(null)
-      const [showNewScope, setShowNewScope] = useState(false)
-      const [showNewCard, setShowNewCard] = useState(false)
-      const [showNote, setShowNote] = useState(false)
+      const [showDoctor, setShowDoctor] = useState(false)
+      const [dialog, setDialog] = useState(null)
       const [draft, setDraft] = useState({})
+      const [width, setWidth] = useState(0)
+      const [dark, setDark] = useState(false)
+      const [reduceMotion, setReduceMotion] = useState(false)
+      const [menu, setMenu] = useState('')
+      const [archivedOpen, setArchivedOpen] = useState(false)
+      const [rootDismissed, setRootDismissed] = useState(false)
+      const rootRef = useRef(null)
+      const boardBodyRef = useRef(null)
+      const savedScrollTop = useRef(0)
       const visible = props?.visible !== false
       const ctx = props?.ctx
       const sessionScope = props?.scope
+      const surface = surfaces(dark)
+      const transition = reduceMotion ? 'none' : 'background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease'
 
       useEffect(() => {
         if (!visible) return undefined
@@ -434,9 +502,11 @@ window.__ModuleLoader__.load({
           try {
             const response = await fetch('/scope-graph/api/state', { cache: 'no-store' })
             const body = await response.json()
-            if (!disposed) {
+            if (disposed) return
+            if (body.ok === false) {
+              setData({ loading: false, ok: false, code: body.code, message: body.message })
+            } else {
               setData({ loading: false, ...body })
-              if (body.ok !== false) setError('')
             }
           } catch (loadError) {
             if (!disposed) setData({ loading: false, ok: false, code: 'network', message: String(loadError?.message ?? loadError) })
@@ -461,14 +531,66 @@ window.__ModuleLoader__.load({
         }
       }, [visible])
 
-      const scopes = data.scopes ?? []
-      const current = scopes.find(scope => scope.id === selectedScope) ?? scopes[0]
+      useEffect(() => {
+        const body = globalThis.document?.body
+        if (body === undefined) return undefined
+        const sync = () => setDark(body.hasAttribute('data-ds-dark-theme'))
+        sync()
+        const observer = new MutationObserver(sync)
+        observer.observe(body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+        return () => observer.disconnect()
+      }, [])
+
+      useEffect(() => {
+        const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+        if (media === undefined) return undefined
+        const sync = () => setReduceMotion(media.matches)
+        sync()
+        media.addEventListener?.('change', sync)
+        return () => media.removeEventListener?.('change', sync)
+      }, [])
+
+      useEffect(() => {
+        const element = rootRef.current
+        if (element === null || typeof ResizeObserver !== 'function') return undefined
+        const observer = new ResizeObserver(entries => {
+          const entry = entries[0]
+          if (entry !== undefined) setWidth(entry.contentRect.width)
+        })
+        observer.observe(element)
+        setWidth(element.clientWidth)
+        return () => observer.disconnect()
+      }, [])
+
+      useEffect(() => {
+        if (view !== 'board' || boardBodyRef.current === null) return
+        boardBodyRef.current.scrollTop = savedScrollTop.current
+      }, [view])
+
+      useEffect(() => {
+        if (dialog === null && menu === '') return undefined
+        const onKeyDown = event => {
+          if (event.key !== 'Escape') return
+          setDialog(null)
+          setMenu('')
+        }
+        globalThis.addEventListener('keydown', onKeyDown)
+        return () => globalThis.removeEventListener('keydown', onKeyDown)
+      }, [dialog, menu])
+
+      const scopes = (data.scopes ?? []).filter(scope => typeof scope.id === 'string')
+      const liveScopes = scopes.filter(scope => scope.archived !== true && scope.error === undefined)
+      const archivedScopes = scopes.filter(scope => scope.archived === true || scope.error !== undefined)
+      const current = scopes.find(scope => scope.id === selectedScopeId)
+        ?? liveScopes[0]
+        ?? scopes[0]
       const cards = current?.cards ?? []
-      const card = cards.find(item => item.id === selectedCard)
+      const card = cards.find(item => item.id === selectedCardId)
+      const collapsed = width > 0 && width < DUAL_PANE_MIN
 
       async function call(action, payload) {
         setBusy(true)
-        setError('')
+        setActionError('')
         try {
           const response = await fetch('/scope-graph/api/action', {
             method: 'POST',
@@ -476,269 +598,831 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ action, ...payload }),
           })
           const body = await response.json()
-          if (body.ok === false) setError(body.message || '操作失败')
+          if (body.ok === false) {
+            setActionError(body.message || '操作失败')
+            return false
+          }
+          return true
         } catch (callError) {
-          setError(String(callError?.message ?? callError))
+          setActionError(String(callError?.message ?? callError))
+          return false
+        } finally {
+          setBusy(false)
+          setReloadKey(value => value + 1)
         }
-        setBusy(false)
-        setReloadKey(value => value + 1)
       }
 
       async function chooseRoot() {
         const pick = ctx?.uiWorkspace?.pickDirectory
         if (typeof pick !== 'function') {
-          setError('当前环境没有目录选择器')
+          setActionError('当前环境没有目录选择器')
           return
         }
         try {
           const path = await pick()
           if (path === null || path === undefined) return
-          await fetch('/scope-graph/api/root', {
+          const response = await fetch('/scope-graph/api/root', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ root: path }),
           })
-          setTimeout(() => setReloadKey(value => value + 1), 1200)
+          const body = await response.json()
+          if (body.ok === false) {
+            setActionError(body.message || '设置目录失败')
+            return
+          }
+          setDialog(null)
+          setRootDismissed(false)
+          setReloadKey(value => value + 1)
         } catch (pickError) {
-          setError(String(pickError?.message ?? pickError))
+          setActionError(String(pickError?.message ?? pickError))
         }
       }
 
       async function runDoctor() {
-        if (doctorReport !== null) {
-          setDoctorReport(null)
+        if (showDoctor) {
+          setShowDoctor(false)
           return
         }
         try {
           const response = await fetch('/scope-graph/api/doctor', { cache: 'no-store' })
           const body = await response.json()
           setDoctorReport(body)
+          setShowDoctor(true)
         } catch (doctorError) {
           setDoctorReport({ ok: false, errors: [{ message: String(doctorError?.message ?? doctorError) }], warnings: [] })
+          setShowDoctor(true)
         }
       }
 
-      function openNote(file) {
-        if (typeof ctx?.betterSidebar?.openFile !== 'function' || current?.notesDir === undefined) return
-        ctx.betterSidebar.openFile(sessionScope, `${current.notesDir}/${file}`, file)
+      function openNote(notesDir, file) {
+        if (typeof ctx?.betterSidebar?.openFile !== 'function' || typeof notesDir !== 'string') {
+          setActionError('当前环境无法打开文件')
+          return
+        }
+        ctx.betterSidebar.openFile(sessionScope, `${notesDir}/${file}`, file)
       }
 
-      function createScope() {
-        if (!draft.scopeId || !draft.scopeTitle) return
-        call('scope_create', { id: draft.scopeId, title: draft.scopeTitle, goal: draft.scopeGoal || draft.scopeTitle })
-        setShowNewScope(false)
+      function openRawFile(file) {
+        if (typeof ctx?.betterSidebar?.openFile !== 'function' || typeof file !== 'string') {
+          setActionError('当前环境无法打开文件')
+          return
+        }
+        const name = file.split(/[\\/]/).pop() || file
+        ctx.betterSidebar.openFile(sessionScope, file, name)
+      }
+
+      function openCard(id) {
+        savedScrollTop.current = boardBodyRef.current?.scrollTop ?? 0
+        setSelectedCardId(id)
+        setView('detail')
+        setMenu('')
+      }
+
+      function backToBoard() {
+        setView('board')
+        setMenu('')
+      }
+
+      function requestConfirm(title, message, confirmLabel, danger, run) {
+        setDialog({ kind: 'confirm', title, message, confirmLabel, danger, run })
+      }
+
+      function updateCardState(next) {
+        if (next === 'dropped') {
+          requestConfirm('丢弃卡片', `丢弃「${card.title || card.id}」后不可恢复，确定继续？`, '丢弃', true, () => call('card_update', { scope: current.id, card: card.id, state: 'dropped' }))
+          return
+        }
+        call('card_update', { scope: current.id, card: card.id, state: next })
+      }
+
+      function archiveCard() {
+        requestConfirm('归档卡片', `归档「${card.title || card.id}」后从卡片图移入归档区，确定继续？`, '归档', false, () => call('card_archive', { scope: current.id, card: card.id }))
+      }
+
+      function updateScope(next) {
+        const labels = { paused: '暂停', done: '标记完成', abandoned: '放弃', active: '恢复' }
+        const message = next === 'abandoned'
+          ? `放弃 scope「${current.title || current.id}」后不可恢复。`
+          : `将 scope「${current.title || current.id}」设为${labels[next] ?? next}？`
+        requestConfirm(`scope：${labels[next] ?? next}`, message, labels[next] ?? next, next === 'abandoned', () => call('scope_update', { scope: current.id, state: next }))
+      }
+
+      function archiveScope() {
+        requestConfirm('归档 scope', `归档「${current.title || current.id}」后从活跃列表移出，确定继续？`, '归档', false, () => call('scope_archive', { scope: current.id }))
+      }
+
+      function startNewCard(dependencies = []) {
+        setDraft({ cardDeps: dependencies.join(', ') })
+        setDialog({ kind: 'newCard' })
+      }
+
+      function startNewScope() {
         setDraft({})
+        setDialog({ kind: 'newScope' })
       }
 
-      function createCard() {
-        if (!draft.cardId || !draft.cardTitle) return
+      function startNote() {
+        setDraft({})
+        setDialog({ kind: 'note' })
+      }
+
+      async function submitNewScope() {
+        const id = (draft.scopeId ?? '').trim()
+        const title = (draft.scopeTitle ?? '').trim()
+        if (id === '' || title === '') {
+          setActionError('scope 需要 id 与标题')
+          return
+        }
+        const created = await call('scope_create', { id, title: title, goal: (draft.scopeGoal ?? '').trim() || title })
+        if (created) {
+          setSelectedScopeId(id)
+          setView('board')
+          setDialog(null)
+          setDraft({})
+        }
+      }
+
+      async function submitNewCard() {
+        const id = (draft.cardId ?? '').trim()
+        const title = (draft.cardTitle ?? '').trim()
+        if (id === '' || title === '') {
+          setActionError('卡片需要 id 与标题')
+          return
+        }
         const deps = (draft.cardDeps ?? '').split(',').map(item => item.trim()).filter(Boolean)
-        call('card_create', {
-          scope: current.id, id: draft.cardId, title: draft.cardTitle,
-          goal: draft.cardGoal || draft.cardTitle, 'depends-on': deps,
+        const created = await call('card_create', {
+          scope: current.id, id, title,
+          goal: (draft.cardGoal ?? '').trim() || title,
+          'depends-on': deps,
         })
-        setShowNewCard(false)
-        setDraft({})
+        if (created) {
+          setSelectedCardId(id)
+          setView('board')
+          setDialog(null)
+          setDraft({})
+        }
       }
 
-      function writeNote() {
-        if (!draft.noteFile || draft.noteContent === undefined) return
-        call('note_write', {
+      async function submitNote() {
+        const file = (draft.noteFile ?? '').trim()
+        if (file === '') {
+          setActionError('note 需要文件名')
+          return
+        }
+        const owner = view === 'detail' && card !== undefined ? 'card' : 'scope'
+        const saved = await call('note_write', {
           scope: current.id,
-          owner: selectedCard ? 'card' : 'scope',
-          card: selectedCard || undefined,
-          file: draft.noteFile,
-          summary: draft.noteSummary || undefined,
-          content: draft.noteContent,
+          owner,
+          card: owner === 'card' ? card.id : undefined,
+          file,
+          summary: (draft.noteSummary ?? '').trim() || undefined,
+          content: draft.noteContent ?? '',
         })
-        setShowNote(false)
-        setDraft({})
+        if (saved) {
+          setDialog(null)
+          setDraft({})
+        }
       }
 
-      function bodyOf() {
-        if (data.loading) return h('div', { style: styles.empty }, '加载中…')
-        if (data.ok === false && data.code === 'root-missing') {
-          return h('div', { style: styles.empty },
-            h('div', { style: { marginBottom: 8 } }, '尚未配置 root 目录。'),
-            h('button', { type: 'button', style: styles.primary, onClick: chooseRoot }, '选择数据目录'),
+      function noteRows(owner, notesDir) {
+        const notes = owner?.notes ?? []
+        if (notes.length === 0) return null
+        return h('div', { style: styles.noteList },
+          notes.map((note, index) => {
+            if (typeof note === 'string') {
+              return h('div', { key: `s${index}`, style: { ...styles.notePlain, borderTop: index === 0 ? 0 : styles.notePlain.borderTop } }, note)
+            }
+            const file = typeof note?.file === 'string' ? note.file : ''
+            const label = typeof note?.summary === 'string' && note.summary !== '' ? note.summary : file
+            if (file === '') {
+              return h('div', { key: `f${index}`, style: { ...styles.notePlain, borderTop: index === 0 ? 0 : styles.notePlain.borderTop } }, label || '（空 note）')
+            }
+            return h('button', {
+              key: `f${index}`,
+              type: 'button',
+              style: { ...styles.noteRow, borderTop: index === 0 ? 0 : styles.noteRow.borderTop },
+              onClick: () => openNote(notesDir, file),
+              title: `打开 ${file}`,
+            },
+            h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.quote(12)),
+            h('span', { style: styles.noteSummary }, label || file),
+            h('span', { style: styles.fileChip }, file),
+            h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.chevronRight(12)),
+            )
+          }),
+        )
+      }
+
+      function graphView() {
+        const activeCards = cards.filter(item => item.error === undefined && item.archived !== true && item.state !== 'archived')
+        if (activeCards.length === 0) {
+          return h('div', { style: styles.emptyBox },
+            h('span', null, '这个 scope 还没有卡片。'),
+            h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
           )
         }
-        if (data.ok === false) return h('div', { style: styles.error }, data.message || '读取失败')
-        if (scopes.length === 0) {
-          return h('div', { style: styles.empty },
-            h('div', { style: { marginBottom: 8 } }, 'root 目录里还没有 scope。'),
-            h('button', { type: 'button', style: styles.primary, onClick: () => setShowNewScope(true) }, '新建 scope'),
-          )
-        }
-        const children = []
-        children.push(h('div', { key: 'bar', style: styles.scopeBar },
-          scopes.map(scope => h('button', {
-            key: `${scope.id}:${scope.archived ? 'a' : 'l'}`,
+        const layout = layoutGraph(activeCards)
+        const lastLane = layout.lanes[layout.lanes.length - 1]
+        const lastLaneCards = layout.placements.filter(placement => placement.level === lastLane.level).map(placement => placement.card.id)
+        const tileY = CARD.pad + CARD.head + lastLaneCards.length * CARD.height + lastLaneCards.length * CARD.cardGap
+        const highlight = hoveredCardId || selectedCardId || focusedCardId
+        return h('div', { style: styles.graphScroll },
+          h('div', { style: { ...styles.graphCanvas, width: layout.width, height: layout.height } },
+            layout.lanes.map(lane => h('div', {
+              key: `lane-${lane.level}`,
+              style: { ...styles.lane, left: lane.x, width: CARD.lane, height: layout.height, background: surface.lane },
+            })),
+            h('svg', {
+              style: styles.edgeLayer,
+              width: layout.width,
+              height: layout.height,
+              viewBox: `0 0 ${layout.width} ${layout.height}`,
+            }, layout.edges.map(edge => h('path', {
+              key: edge.key,
+              d: edge.d,
+              fill: 'none',
+              stroke: highlight !== '' && (edge.source === highlight || edge.target === highlight)
+                ? ACCENT
+                : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
+              strokeWidth: highlight !== '' && (edge.source === highlight || edge.target === highlight) ? 1.5 : 1,
+            }))),
+            layout.lanes.map(lane => h('div', {
+              key: `head-${lane.level}`,
+              style: { ...styles.laneHead, left: lane.x + CARD.pad, top: CARD.pad },
+            },
+            h('span', { style: { fontWeight: 600 } }, `第 ${lane.level + 1} 层`),
+            h('span', { style: styles.laneHeadCount }, `${lane.count} 张`),
+            )),
+            layout.placements.map(placement => h(CardNode, {
+              key: placement.card.id,
+              placement,
+              surface,
+              transition,
+              selected: placement.card.id === selectedCardId,
+              hovered: placement.card.id === hoveredCardId,
+              onOpen: openCard,
+              onHover: setHoveredCardId,
+              onFocusChange: setFocusedCardId,
+            })),
+            h('button', {
+              type: 'button',
+              style: { ...styles.addTile, left: lastLane.x + CARD.pad, top: tileY },
+              onClick: () => startNewCard(lastLaneCards),
+              title: '新建下游卡片，自动带上 depends-on',
+            },
+            h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.plus(14)),
+            h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)' } }, '新建下游卡片'),
+            h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '自动补 depends-on'),
+            ),
+          ),
+        )
+      }
+
+      function doctorBanner() {
+        if (!showDoctor || doctorReport === null) return null
+        const errors = doctorReport.errors ?? []
+        const warnings = doctorReport.warnings ?? []
+        const items = [...errors.map(item => ({ ...item, level: 'error' })), ...warnings.map(item => ({ ...item, level: 'warn' }))]
+        return h('div', {
+          style: {
+            display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', borderRadius: 8,
+            border: '1px solid ' + muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 40),
+            background: muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 8),
+          },
+        },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 } },
+          h('span', { style: { color: errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, ICONS.doctor(14)),
+          h('span', null, `doctor：${errors.length} 个错误，${warnings.length} 个警告`),
+          h('span', { style: styles.spacer }),
+          h('button', { type: 'button', style: { ...styles.button, height: 24, padding: '0 8px' }, onClick: () => setShowDoctor(false) }, '收起'),
+        ),
+        items.length === 0
+          ? h('div', { style: styles.hint }, '没有发现问题。')
+          : items.map((item, index) => h('div', { key: index, style: { display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 11, overflowWrap: 'anywhere' } },
+            h('span', { style: { color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', flex: '0 0 auto' } }, item.level === 'error' ? '错误' : '警告'),
+            item.file ? h('button', { type: 'button', style: { ...styles.crumbButton, fontFamily: MONO, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: () => openRawFile(item.file), title: item.file }, item.file) : null,
+            h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, item.message),
+          )),
+        )
+      }
+
+      function archivedSection() {
+        const archivedCards = cards.filter(item => item.error === undefined && (item.archived === true || item.state === 'archived'))
+        if (archivedCards.length === 0) return null
+        return h('div', { style: styles.section },
+          h('button', {
             type: 'button',
-            style: scope.id === current?.id ? styles.scopeChipActive : styles.scopeChip,
-            onClick: () => { setSelectedScope(scope.id); setSelectedCard('') },
-          }, `${scope.title || scope.id}${scope.archived ? ' · 归档' : ''}`)),
-        ))
-
-        if (current !== undefined) {
-          const scopeActions = h('span', { style: styles.actions },
-            current.state !== 'paused' && current.state !== 'archived'
-              ? h('button', { type: 'button', style: styles.button, onClick: () => call('scope_update', { scope: current.id, state: 'paused' }) }, '暂停')
-              : null,
-            current.state === 'paused'
-              ? h('button', { type: 'button', style: styles.button, onClick: () => call('scope_update', { scope: current.id, state: 'active' }) }, '恢复')
-              : null,
-            current.state === 'active' || current.state === 'paused'
-              ? h('button', { type: 'button', style: styles.button, onClick: () => call('scope_update', { scope: current.id, state: 'done' }) }, '标记完成')
-              : null,
-            current.state === 'active' || current.state === 'paused'
-              ? h('button', { type: 'button', style: styles.button, onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }) }, '放弃')
-              : null,
-            current.state === 'done' || current.state === 'abandoned'
-              ? h('button', { type: 'button', style: styles.button, onClick: () => call('scope_archive', { scope: current.id }) }, '归档 scope')
-              : null,
-            h('button', { type: 'button', style: styles.primary, onClick: () => setShowNewCard(true) }, '新建卡片'),
-            h('button', { type: 'button', style: styles.button, onClick: () => setShowNote(true) }, '写 note'),
-          )
-
-          const scopeNotes = noteEntries(withNoteOpener(current, openNote))
-          const activeCards = cards.filter(item => item.error === undefined && item.state !== 'archived')
-          const archivedCards = cards.filter(item => item.archived === true || item.state === 'archived')
-          const errorCards = cards.filter(item => item.error !== undefined)
-
-          const graphBlock = h(CardGraph, {
-            cards: activeCards,
-            selected: selectedCard,
-            onSelect: id => setSelectedCard(currentId => (currentId === id ? '' : id)),
-          })
-
-          let detailBlock = null
-          if (card !== undefined) {
-            const cardNoteList = noteEntries(withNoteOpener(card, openNote))
-            const actions = h('span', { style: styles.actions },
-              card.state === 'todo' ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'doing' }) }, '开始') : null,
-              card.state === 'doing' ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'review' }) }, '提交') : null,
-              card.state === 'review' ? h('button', { type: 'button', style: styles.primary, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'done' }) }, '完成') : null,
-              card.state === 'review' ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'doing' }) }, '打回') : null,
-              card.state !== 'archived' && card.state !== 'dropped' ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_update', { scope: current.id, card: card.id, state: 'dropped' }) }, '丢弃') : null,
-              (card.state === 'done' || card.state === 'dropped') ? h('button', { type: 'button', style: styles.button, onClick: () => call('card_archive', { scope: current.id, card: card.id }) }, '归档卡片') : null,
-            )
-            detailBlock = h('div', { key: 'detail', style: styles.panel },
-              h('div', { style: styles.panelHead },
-                h('span', { style: styles.scopeTitle }, card.title || card.id),
-                chip(card.state, COLORS[card.state] || 'var(--dsw-alias-label-secondary)'),
-              ),
-              card.goal ? h('div', { style: styles.goal }, card.goal) : null,
-              h('div', { style: styles.meta }, `id：${card.id}`),
-              (card['done-criteria'] ?? []).length > 0
-                ? h('div', { style: styles.meta }, `完成判据：${card['done-criteria'].join('；')}`)
-                : null,
-              (card['depends-on'] ?? []).length > 0
-                ? h('div', { style: styles.meta }, `依赖：${card['depends-on'].join(', ')}`)
-                : null,
-              cardNoteList.length > 0 ? h('div', { style: styles.meta }, cardNoteList) : null,
-              actions,
-            )
-          }
-
-          const archivedBlock = archivedCards.length > 0
-            ? h('div', { key: 'archived', style: styles.panel },
-              h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '已归档卡片')),
-              h('div', { style: styles.archivedGrid }, archivedCards.map(item => h('button', {
+            style: { ...styles.archivedRow },
+            onClick: () => setArchivedOpen(value => !value),
+          },
+          h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.archive(12)),
+          h('span', { style: { flex: '1 1 auto', color: 'var(--dsw-alias-label-secondary)' } }, `已归档卡片 · ${archivedCards.length}`),
+          h('span', { style: styles.hint }, archivedOpen ? '收起' : '展开'),
+          ),
+          archivedOpen
+            ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              archivedCards.map(item => h('button', {
                 key: item.id,
                 type: 'button',
-                style: styles.archivedCard,
-                onClick: () => setSelectedCard(selectedCard === item.id ? '' : item.id),
+                style: { ...styles.archivedRow },
+                onClick: () => openCard(item.id),
               },
-              h('span', { style: styles.kindBadge }, '已归档'),
-              h('span', { style: styles.archivedTitle }, item.title || item.id),
-              h('span', { style: styles.archivedMeta }, item.id),
-              ))),
+              statusDot('var(--dsw-alias-label-tertiary)'),
+              h('span', { style: { flex: '1 1 auto', fontSize: 12, color: 'var(--dsw-alias-label-primary)' } }, item.title || item.id),
+              h('span', { style: { ...styles.depId } }, item.id),
+              h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
+              )),
             )
-            : null
-
-          const errorBlock = errorCards.length > 0
-            ? h('div', { key: 'errors', style: styles.panel },
-              h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '读取异常的卡片')),
-              errorCards.map(item => h('div', { key: item.id, style: styles.meta }, `${item.id}：${item.error}`)),
-            )
-            : null
-
-          children.push(section('', COLORS[current.state] || 'var(--dsw-alias-label-secondary)', current,
-            h('div', null,
-              scopeNotes.length > 0 ? h('div', { style: styles.meta }, scopeNotes) : null,
-              graphBlock,
-              detailBlock,
-              errorBlock,
-              archivedBlock,
-            ),
-            scopeActions,
-          ))
-        }
-
-        if (showNewScope) {
-          children.push(h('div', { key: 'ns', style: styles.panel },
-            h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '新建 scope')),
-            h('input', { style: styles.input, placeholder: 'scope id，如 auth-refactor', value: draft.scopeId ?? '', onChange: event => setDraft({ ...draft, scopeId: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '标题', value: draft.scopeTitle ?? '', onChange: event => setDraft({ ...draft, scopeTitle: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '目标（可选）', value: draft.scopeGoal ?? '', onChange: event => setDraft({ ...draft, scopeGoal: event.target.value }) }),
-            h('div', { style: styles.actions },
-              h('button', { type: 'button', style: styles.primary, onClick: createScope }, '创建'),
-              h('button', { type: 'button', style: styles.button, onClick: () => setShowNewScope(false) }, '取消'),
-            ),
-          ))
-        }
-
-        if (showNewCard && current !== undefined) {
-          children.push(h('div', { key: 'nc', style: styles.panel },
-            h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, '新建卡片')),
-            h('input', { style: styles.input, placeholder: 'card id，如 refresh-token-extract', value: draft.cardId ?? '', onChange: event => setDraft({ ...draft, cardId: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '标题', value: draft.cardTitle ?? '', onChange: event => setDraft({ ...draft, cardTitle: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '目标（可选）', value: draft.cardGoal ?? '', onChange: event => setDraft({ ...draft, cardGoal: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '依赖卡 id，逗号分隔（可选）', value: draft.cardDeps ?? '', onChange: event => setDraft({ ...draft, cardDeps: event.target.value }) }),
-            h('div', { style: styles.actions },
-              h('button', { type: 'button', style: styles.primary, onClick: createCard }, '创建'),
-              h('button', { type: 'button', style: styles.button, onClick: () => setShowNewCard(false) }, '取消'),
-            ),
-          ))
-        }
-
-        if (showNote && current !== undefined) {
-          children.push(h('div', { key: 'nn', style: styles.panel },
-            h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, `写 note（${selectedCard ? `卡片 ${selectedCard}` : 'scope'}）`)),
-            h('input', { style: styles.input, placeholder: '文件名，如 decision.md', value: draft.noteFile ?? '', onChange: event => setDraft({ ...draft, noteFile: event.target.value }) }),
-            h('input', { style: styles.input, placeholder: '一句话索引（可选）', value: draft.noteSummary ?? '', onChange: event => setDraft({ ...draft, noteSummary: event.target.value }) }),
-            h('textarea', { style: styles.textarea, placeholder: 'Markdown 正文', value: draft.noteContent ?? '', onChange: event => setDraft({ ...draft, noteContent: event.target.value }) }),
-            h('div', { style: styles.actions },
-              h('button', { type: 'button', style: styles.primary, onClick: writeNote }, '保存'),
-              h('button', { type: 'button', style: styles.button, onClick: () => setShowNote(false) }, '取消'),
-            ),
-          ))
-        }
-
-        if (doctorReport !== null) {
-          const items = [...(doctorReport.errors ?? []), ...(doctorReport.warnings ?? [])]
-          children.push(h('div', { key: 'doctor', style: styles.panel },
-            h('div', { style: styles.panelHead }, h('span', { style: styles.scopeTitle }, `doctor：${items.length} 项`)),
-            items.length === 0
-              ? h('div', { style: styles.meta }, '没有发现问题。')
-              : items.map((item, index) => h('div', { key: index, style: styles.meta }, `${item.file ? `${item.file}：` : ''}${item.message}`)),
-          ))
-        }
-
-        return h('div', null, children)
+            : null,
+        )
       }
 
-      return h('div', { style: styles.root },
-        h('div', { style: styles.header },
-          h('span', { style: styles.title }, 'Scope Graph'),
-          error ? h('span', { style: styles.error }, error) : null,
-          h('button', { type: 'button', style: styles.button, onClick: () => setReloadKey(value => value + 1) }, busy ? '…' : '刷新'),
-          h('button', { type: 'button', style: styles.button, onClick: runDoctor }, 'doctor'),
-          h('button', { type: 'button', style: styles.button, onClick: chooseRoot }, '目录'),
-          h('button', { type: 'button', style: styles.primary, onClick: () => setShowNewScope(true) }, '新建 scope'),
+      function scopeHeader() {
+        const counts = countCards(current)
+        return h('div', { style: styles.header },
+          h('div', { style: styles.headerRow },
+            h('span', { style: styles.scopeTitle }, current.title || current.id),
+            pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
+            h('span', { style: styles.spacer }),
+            h('button', {
+              type: 'button', style: styles.iconButton, title: '刷新', 'aria-label': '刷新',
+              onClick: () => setReloadKey(value => value + 1), disabled: busy,
+            }, ICONS.refresh(13)),
+            h('button', {
+              type: 'button', style: styles.iconButton, title: 'scope_doctor', 'aria-label': 'scope_doctor',
+              onClick: runDoctor,
+            }, ICONS.doctor(13)),
+            h('button', {
+              type: 'button', style: styles.iconButton, title: '更多操作', 'aria-label': '更多操作',
+              onClick: () => setMenu(menu === 'scope' ? '' : 'scope'),
+            }, h('span', { style: { fontSize: 15, lineHeight: 1 } }, '⋯')),
+            menu === 'scope' ? scopeMenu() : null,
+          ),
+          current.goal ? h('div', { style: styles.goal }, current.goal) : null,
+          h('div', { style: styles.metaRow },
+            current.created ? metaText(formatDate(current.created)) : null,
+            metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`),
+            metaText(`${counts.notes} 条 note`),
+            h('span', { style: styles.spacer }),
+            h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
+            h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
+          ),
+        )
+      }
+
+      function scopeMenu() {
+        if (menu !== 'scope') return null
+        const allArchived = cards.filter(item => item.error === undefined).every(item => item.archived === true || item.state === 'archived')
+        const canArchive = (current.state === 'done' || current.state === 'abandoned') && allArchived
+        const item = (label, onClick, options = {}) => h('button', {
+          key: label,
+          type: 'button',
+          style: { ...styles.menuItem, ...(options.danger ? styles.menuItemDanger : null), ...(options.disabled ? styles.menuItemDisabled : null) },
+          onClick: options.disabled ? undefined : () => { setMenu(''); onClick() },
+          title: options.title,
+        }, label)
+        return h('div', { style: { ...styles.menu, right: 0, top: 30 } },
+          current.state === 'archived' ? null : [
+            current.state === 'paused'
+              ? item('恢复', () => call('scope_update', { scope: current.id, state: 'active' }))
+              : item('暂停', () => call('scope_update', { scope: current.id, state: 'paused' })),
+            current.state === 'active' || current.state === 'paused' ? item('标记完成', () => updateScope('done')) : null,
+            current.state === 'active' || current.state === 'paused' ? item('放弃 scope', () => updateScope('abandoned'), { danger: true }) : null,
+            canArchive ? item('归档 scope', archiveScope) : null,
+          ],
+          item('新建 scope', startNewScope),
+          item('选择数据目录', chooseRoot),
+        )
+      }
+
+      function detailView(cardItem) {
+        const upstream = cards.filter(item => item.error === undefined && (cardItem['depends-on'] ?? []).includes(item.id))
+        const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id) && item.archived !== true && item.state !== 'archived')
+        const others = cards.filter(item => item.error === undefined && item.id !== cardItem.id && item.archived !== true && item.state !== 'archived')
+        const criteria = cardItem['done-criteria'] ?? []
+        const archivedCard = cardItem.archived === true || cardItem.state === 'archived'
+        const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'archived')
+        const options = ['todo', 'doing', 'review', 'done', 'dropped']
+        const depLine = (item, direction) => h('div', { key: `${direction}-${item.id}`, style: styles.depRow },
+          statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
+          h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
+            h('span', { style: { fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
+          h('span', { style: styles.depId }, item.id),
+          h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
+        )
+        return [
+          h('div', { key: 'top', style: styles.detailTop },
+            h('div', { style: styles.breadcrumb },
+              h('button', { type: 'button', style: { ...styles.crumbButton, display: 'inline-flex', alignItems: 'center', gap: 4 }, onClick: backToBoard },
+                h('span', { style: { display: 'inline-flex' } }, ICONS.back(12)),
+                h('span', null, `${current.title || current.id} / 卡片图`),
+              ),
+              h('span', null, '/'),
+              h('span', null, '卡片详情'),
+            ),
+            h('div', { style: styles.detailTitleRow },
+              h('span', { style: styles.detailTitle }, cardItem.title || cardItem.id),
+              pill(CARD_LABELS[cardItem.state] || cardItem.state, CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
+              archivedCard ? null : derivedPill(cardItem),
+            ),
+            h('div', { style: styles.metaRow },
+              h('span', { style: styles.fileChip }, cardItem.id),
+              metaText(`验收 ${criteria.length} 条`),
+              metaText(`${(cardItem.notes ?? []).length} 条 note`),
+              metaText(`上游 ${upstream.length} · 下游 ${downstream.length}`),
+            ),
+          ),
+          h('div', { key: 'body', style: styles.detailBody },
+            h('div', { style: styles.detailSection },
+              h('div', { style: styles.detailLabel }, '目标'),
+              h('div', { style: styles.detailText }, cardItem.goal || '未填写'),
+            ),
+            h('div', { style: styles.detailSection },
+              h('div', { style: styles.detailLabel }, '验收标准'),
+              criteria.length === 0
+                ? h('div', { style: styles.hint }, '没有验收标准。')
+                : criteria.map((criterion, index) => h('div', { key: index, style: { ...styles.depRow, gap: 6 } },
+                  h('span', { style: { width: 5, height: 5, borderRadius: 3, background: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }),
+                  h('span', { style: styles.detailText }, criterion),
+                )),
+            ),
+            h('div', { style: styles.detailSection },
+              h('div', { style: styles.detailLabel }, '依赖关系'),
+              h('div', { style: styles.hint }, '上游'),
+              upstream.length === 0 ? h('div', { style: styles.hint }, '无上游') : upstream.map(item => depLine(item, 'up')),
+              h('div', { style: { ...styles.hint, marginTop: 4 } }, '下游'),
+              downstream.length === 0 ? h('div', { style: styles.hint }, '无下游') : downstream.map(item => depLine(item, 'down')),
+            ),
+            h('div', { style: styles.detailSection },
+              h('div', { style: styles.sectionHead },
+                h('span', { style: styles.detailLabel }, `Notes · ${(cardItem.notes ?? []).length}`),
+                h('button', { type: 'button', style: { ...styles.crumbButton, marginLeft: 'auto' }, onClick: startNote }, '+ 写 note'),
+              ),
+              noteRows(cardItem, current.notesDir) ?? h('div', { style: styles.hint }, '还没有 note。'),
+            ),
+            others.length === 0 ? null : h('div', { style: styles.detailSection },
+              h('div', { style: styles.detailLabel }, `同 scope 其他卡片 · ${others.length}`),
+              others.map(item => h('div', { key: item.id, style: styles.depRow },
+                statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
+                h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
+                  h('span', { style: { fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
+                h('span', { style: styles.depId }, item.id),
+                derivedPill(item),
+              )),
+            ),
+          ),
+          h('div', { key: 'action', style: styles.actionBar },
+            actionError ? h('span', { style: styles.errorText }, actionError) : null,
+            h('span', { style: styles.spacer }),
+            archivedCard
+              ? h('span', { style: styles.hint }, '已归档，不能推进状态。')
+              : h('span', { style: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8 } },
+                h('button', {
+                  type: 'button', style: styles.button,
+                  onClick: () => setMenu(menu === 'state' ? '' : 'state'),
+                  'aria-haspopup': 'menu', 'aria-expanded': menu === 'state',
+                },
+                statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6),
+                h('span', null, CARD_LABELS[cardItem.state] || cardItem.state),
+                h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.chevronDown(10)),
+                ),
+            h('button', {
+              type: 'button',
+              style: { ...styles.button, ...(cardItem.state === 'done' || cardItem.state === 'dropped' ? null : styles.buttonDisabled) },
+              disabled: cardItem.state !== 'done' && cardItem.state !== 'dropped',
+              onClick: archiveCard,
+              title: cardItem.state === 'done' || cardItem.state === 'dropped' ? '归档卡片' : '只有已完成或已丢弃的卡片可以归档',
+            }, '归档'),
+            h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
+            cardItem.state === 'done' || cardItem.state === 'dropped'
+              ? null
+              : h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => updateCardState('done') }, '标记完成'),
+            menu === 'state'
+              ? h('div', { style: { ...styles.menu, bottom: '100%', left: 0, marginBottom: 4 } },
+                options.map(value => {
+                  const disabled = value === 'dropped' && blockedDownstream.length > 0
+                  return h('button', {
+                    key: value,
+                    type: 'button',
+                    style: { ...styles.menuItem, ...(disabled ? styles.menuItemDisabled : null) },
+                    disabled,
+                    title: disabled ? `仍有 ${blockedDownstream.length} 张下游未完成` : undefined,
+                    onClick: () => { setMenu(''); updateCardState(value) },
+                  },
+                  statusDot(CARD_COLORS[value], 6),
+                  h('span', null, CARD_LABELS[value]),
+                  cardItem.state === value ? h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, '当前') : null,
+                  )
+                }),
+              )
+              : null,
+              ),
+          ),
+        ]
+      }
+
+      function boardView() {
+        const count = countCards(current)
+        const noteList = noteRows(current, current.notesDir)
+        if (current.error !== undefined) {
+          return [
+            h('div', { key: 'header', style: styles.header },
+              h('div', { style: styles.headerRow }, h('span', { style: styles.scopeTitle }, current.id)),
+            ),
+            h('div', { key: 'body', style: styles.body },
+              h('div', { style: styles.emptyBox },
+                h('div', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-state-error-primary)' } }, '这个 scope 读取失败'),
+                h('div', null, current.error),
+              ),
+            ),
+          ]
+        }
+        return [
+          h('div', { key: 'header' }, scopeHeader()),
+          h('div', { key: 'body', ref: boardBodyRef, style: styles.body },
+            actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            doctorBanner(),
+            h('div', { style: styles.section },
+              h('div', { style: styles.sectionHead },
+                h('span', { style: styles.sectionTitle }, '卡片图'),
+                h('span', { style: styles.hint }, '按依赖层级排列'),
+                h('span', { style: styles.legend },
+                  h('span', { style: styles.legendItem }, statusDot(READY_COLOR), '可开始'),
+                  h('span', { style: styles.legendItem }, statusDot(BLOCKED_COLOR), '阻塞'),
+                  h('span', { style: styles.legendItem }, statusDot('var(--dsw-alias-label-tertiary)'), '已完结'),
+                ),
+              ),
+              graphView(),
+            ),
+            cards.some(item => item.error !== undefined)
+              ? h('div', { style: styles.section },
+                h('div', { style: styles.sectionHead }, h('span', { style: styles.sectionTitle }, '读取异常的卡片')),
+                cards.filter(item => item.error !== undefined).map(item => h('div', { key: item.id, style: { ...styles.errorText, fontFamily: MONO } }, `${item.id}：${item.error}`)),
+              )
+              : null,
+            noteList === null ? null : h('div', { style: styles.section },
+              h('div', { style: styles.sectionHead },
+                h('span', { style: styles.sectionTitle }, `Notes · ${count.notes}`),
+                h('span', { style: styles.hint }, '点击打开正文'),
+              ),
+              noteList,
+            ),
+            archivedSection(),
+          ),
+        ]
+      }
+      function collapsedBar() {
+        return h('div', { style: styles.scopeBar },
+          liveScopes.map(scope => h('button', {
+            key: scope.id,
+            type: 'button',
+            style: { ...styles.scopeChip, ...(scope.id === current?.id ? styles.scopeChipActive : null) },
+            onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
+          },
+          statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
+          scope.title || scope.id,
+          )),
+          archivedScopes.length === 0 ? null : h('button', {
+            type: 'button',
+            style: styles.scopeChip,
+            onClick: () => { if (archivedScopes[0] !== undefined) { setSelectedScopeId(archivedScopes[0].id); setSelectedCardId(''); setView('board') } },
+          }, `已归档 ${archivedScopes.length}`),
+          h('button', { type: 'button', style: styles.scopeChip, onClick: startNewScope }, '＋ 新建 scope'),
+          h('span', { style: styles.spacer }),
+          h('button', { type: 'button', style: styles.iconButton, title: '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+          h('button', { type: 'button', style: styles.iconButton, title: 'scope_doctor', onClick: runDoctor }, ICONS.doctor(13)),
+        )
+      }
+
+      function railView() {
+        return h('div', { style: styles.rail },
+          h('div', { style: styles.railHeader },
+            h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.folder(15)),
+            h('span', { style: styles.railTitle }, 'Scope Graph'),
+            h('span', { style: styles.spacer }),
+            h('button', { type: 'button', style: styles.railIconButton, title: '选择数据目录', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+          ),
+          h('button', { type: 'button', style: styles.rootChip, onClick: chooseRoot, title: data.root ?? '选择数据目录' },
+            h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.folder(12)),
+            h('span', { style: styles.rootPath }, data.root ?? '未配置'),
+            h('span', { style: { width: 5, height: 5, borderRadius: 3, background: 'var(--dsw-alias-state-success-primary)' } }),
+          ),
+          data.root === undefined ? null : h('div', { style: styles.groupLabel }, '活跃'),
+          h('div', { style: styles.railList },
+            liveScopes.map(scope => h('button', {
+              key: scope.id,
+              type: 'button',
+              style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
+              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board'); setMenu('') },
+            },
+            h('div', { style: styles.scopeItemRow },
+              statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
+              h('span', { style: styles.scopeItemName }, scope.title || scope.id),
+            ),
+            h('span', { style: styles.scopeItemMeta },
+              `${SCOPE_LABELS[scope.state] || scope.state} · ${countCards(scope).cards} 卡 · ${countCards(scope).todo} 待办`),
+            )),
+          ),
+          archivedScopes.length === 0 ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
+            h('div', { style: styles.groupLabel }, '已归档'),
+            archivedScopes.map(scope => h('button', {
+              key: scope.id,
+              type: 'button',
+              style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
+              onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board'); setMenu('') },
+            },
+            h('div', { style: styles.scopeItemRow },
+              statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
+              h('span', { style: { ...styles.scopeItemName, ...styles.scopeItemNameIdle } }, scope.title || scope.id),
+            ),
+            h('span', { style: styles.scopeItemMeta }, scope.error !== undefined ? '读取异常' : `已归档 · ${countCards(scope).all} 卡`),
+            )),
+          ),
+          h('div', { style: styles.spacer }),
+          h('button', {
+            type: 'button',
+            style: { ...styles.doctorCard, ...(doctorReport !== null && (doctorReport.errors ?? []).length > 0 ? styles.doctorCardError : null) },
+            onClick: runDoctor,
+          },
+          h('span', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: doctorReport !== null && (doctorReport.errors ?? []).length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' } },
+            ICONS.doctor(12),
+            doctorReport === null
+              ? 'scope_doctor'
+              : `${(doctorReport.errors ?? []).length + (doctorReport.warnings ?? []).length} 项问题`,
+          ),
+          h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } },
+            doctorReport === null ? '运行全量校验' : '查看文件路径'),
+          ),
+          h('div', { style: styles.railFooter },
+            h('button', { type: 'button', style: styles.newScopeButton, onClick: startNewScope },
+              ICONS.plus(12),
+              h('span', null, '新建 scope'),
+            ),
+          ),
+        )
+      }
+
+      function rootDialog() {
+        return h('div', { style: styles.overlay },
+          h('div', { style: styles.dialog },
+            h('div', { style: styles.dialogTitle },
+              h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.doctor(14)),
+              h('span', { style: styles.dialogTitleText }, 'Scope Graph · 设置 root'),
+              h('button', { type: 'button', style: { ...styles.iconButton, border: 0 }, 'aria-label': '关闭', onClick: () => setRootDismissed(true) }, ICONS.close(12)),
+            ),
+            h('div', { style: { fontSize: 15, fontWeight: 600 } }, '还没有选择数据目录'),
+            h('div', { style: styles.dialogText }, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, minWidth: 0 } },
+              h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.folder(12)),
+              h('span', { style: { flex: '1 1 auto', fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, '未选择目录'),
+              h('button', { type: 'button', style: { ...styles.crumbButton, color: ACCENT, flex: '0 0 auto' }, onClick: chooseRoot }, '浏览…'),
+            ),
+            h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '纯本地，不联网'),
+            actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            h('div', { style: styles.dialogActions },
+              h('button', { type: 'button', style: styles.button, onClick: () => setRootDismissed(true) }, '取消'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: chooseRoot }, '选择目录'),
+            ),
+          ),
+        )
+      }
+
+      function rootState() {
+        if (data.loading) {
+          return h('div', { style: styles.body },
+            h('div', { style: { ...styles.skeleton, width: '40%' } }),
+            h('div', { style: { ...styles.skeleton, width: '70%' } }),
+            h('div', { style: { ...styles.skeleton, width: '55%' } }),
+          )
+        }
+        if (data.ok === false && data.code === 'root-missing') {
+          return h('div', { style: styles.body },
+            h('div', { style: styles.emptyBox },
+              h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, '还没有选择数据目录'),
+              h('div', null, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: chooseRoot }, '选择数据目录'),
+              actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            ),
+          )
+        }
+        if (data.ok === false) {
+          return h('div', { style: styles.body },
+            h('div', { style: styles.emptyBox },
+              h('div', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-state-error-primary)' } }, '读取失败'),
+              h('div', null, data.message || '未知错误'),
+              h('button', { type: 'button', style: styles.button, onClick: () => setReloadKey(value => value + 1) }, '重试'),
+            ),
+          )
+        }
+        if (scopes.length === 0) {
+          return h('div', { style: styles.body },
+            h('div', { style: styles.emptyBox },
+              h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, 'root 目录里还没有 scope'),
+              h('div', null, 'scope 是一组卡片与 notes 的集合，会跨会话保留。'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: startNewScope }, '新建 scope'),
+            ),
+          )
+        }
+        return null
+      }
+
+      function renderDialog() {
+        if (dialog === null) return null
+        const close = () => { if (dialog.kind !== 'confirm') setDraft({}); setDialog(null) }
+        const titleRow = (text, caption) => h('div', { style: styles.dialogTitle },
+          h('span', { style: styles.dialogTitleText }, text),
+          caption ? h('span', { style: styles.hint }, caption) : null,
+          h('button', { type: 'button', style: { ...styles.iconButton, border: 0 }, 'aria-label': '关闭', onClick: close }, ICONS.close(12)),
+        )
+        let content = null
+        if (dialog.kind === 'confirm') {
+          content = h('div', { style: styles.dialog },
+            h('div', { style: styles.dialogTitle }, h('span', { style: styles.dialogTitleText }, dialog.title)),
+            h('div', { style: styles.dialogText }, dialog.message),
+            h('div', { style: styles.dialogActions },
+              h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
+              h('button', {
+                type: 'button',
+                style: { ...styles.button, ...(dialog.danger ? styles.buttonDanger : styles.buttonPrimary) },
+                disabled: busy,
+                onClick: async () => { const run = dialog.run; setDialog(null); await run() },
+              }, dialog.confirmLabel),
+            ),
+          )
+        } else if (dialog.kind === 'newScope') {
+          content = h('div', { style: styles.dialog },
+            titleRow('新建 scope'),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, 'id'), h('input', { style: styles.input, placeholder: '如 auth-refactor', value: draft.scopeId ?? '', onChange: event => setDraft({ ...draft, scopeId: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '标题'), h('input', { style: styles.input, placeholder: '如 登录模块重构', value: draft.scopeTitle ?? '', onChange: event => setDraft({ ...draft, scopeTitle: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '目标（可选）'), h('input', { style: styles.input, value: draft.scopeGoal ?? '', onChange: event => setDraft({ ...draft, scopeGoal: event.target.value }) })),
+            actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            h('div', { style: styles.dialogActions },
+              h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNewScope }, '创建'),
+            ),
+          )
+        } else if (dialog.kind === 'newCard') {
+          content = h('div', { style: styles.dialog },
+            titleRow('新建卡片', current.title || current.id),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, 'id'), h('input', { style: styles.input, placeholder: '如 refresh-extract', value: draft.cardId ?? '', onChange: event => setDraft({ ...draft, cardId: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '标题'), h('input', { style: styles.input, value: draft.cardTitle ?? '', onChange: event => setDraft({ ...draft, cardTitle: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '目标（可选）'), h('input', { style: styles.input, value: draft.cardGoal ?? '', onChange: event => setDraft({ ...draft, cardGoal: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '依赖卡 id（逗号分隔）'), h('input', { style: styles.input, value: draft.cardDeps ?? '', onChange: event => setDraft({ ...draft, cardDeps: event.target.value }) })),
+            actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            h('div', { style: styles.dialogActions },
+              h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNewCard }, '创建'),
+            ),
+          )
+        } else if (dialog.kind === 'note') {
+          const owner = view === 'detail' && card !== undefined ? `卡片 ${card.id}` : `scope ${current?.id ?? ''}`
+          content = h('div', { style: styles.dialog },
+            titleRow('写 note', owner),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '文件名（.md）'), h('input', { style: styles.input, placeholder: '如 decision.md', value: draft.noteFile ?? '', onChange: event => setDraft({ ...draft, noteFile: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '一句话索引（可选）'), h('input', { style: styles.input, value: draft.noteSummary ?? '', onChange: event => setDraft({ ...draft, noteSummary: event.target.value }) })),
+            h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '正文（Markdown）'), h('textarea', { style: styles.textarea, value: draft.noteContent ?? '', onChange: event => setDraft({ ...draft, noteContent: event.target.value }) })),
+            actionError ? h('div', { style: styles.errorText }, actionError) : null,
+            h('div', { style: styles.dialogActions },
+              h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
+              h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNote }, '保存'),
+            ),
+          )
+        }
+        return h('div', {
+          style: styles.overlay,
+          onMouseDown: event => { if (event.target === event.currentTarget) close() },
+        }, content)
+      }
+
+      const missing = rootState()
+      if (missing !== null) {
+        return h('div', { ref: rootRef, style: styles.root },
+          h('div', { style: { ...styles.rail } },
+            h('div', { style: styles.railHeader },
+              h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.folder(15)),
+              h('span', { style: styles.railTitle }, 'Scope Graph'),
+              h('span', { style: styles.spacer }),
+              h('button', { type: 'button', style: styles.railIconButton, 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+            ),
+          ),
+          h('div', { style: styles.main }, missing),
+          dialog === null ? null : renderDialog(),
+          data.ok === false && data.code === 'root-missing' && rootDismissed !== true ? rootDialog() : null,
+        )
+      }
+
+      const body = view === 'detail' && card !== undefined ? detailView(card) : boardView()
+      return h('div', { ref: rootRef, style: styles.root },
+        collapsed || data.loading ? null : railView(),
+        h('div', { style: styles.main },
+          collapsed ? collapsedBar() : null,
+          ...body,
         ),
-        h('div', { style: styles.body }, bodyOf()),
+        (menu === 'scope' || menu === 'state')
+          ? h('div', { style: styles.menuOverlay, onClick: () => setMenu('') })
+          : null,
+        dialog !== null ? renderDialog() : null,
       )
     }
 
