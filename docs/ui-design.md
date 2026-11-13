@@ -6,7 +6,7 @@
 
 - 目标稿：仓库根目录的 `design.pen`（提交 8786be2），三个 frame 分别是 Scope Board、Card Detail、Root Picker Dialog；设计稿只画了深色，本规范负责映射到宿主两套主题。
 - 主界面挂在 DSH 原生左侧栏条目（`sidebar.panellist`，order 5，标题 `dsh-scope-graph`）与主区键控面板（`main`）上；面板占满主区，插件不注册 better-sidebar 标签页。
-- 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client.js` 的内联样式里。
+- 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client/index.js` 的内联样式里。
 - 图标是 vendored 的 lucide SVG path，来源、快照与许可见 [icons.md](icons.md)。
 - 宿主 token 取值以 DSH 仓库的 `packages/client/ui-theme/src/styles/design-platform.css`、`base.css`、`gradient-shadow-text.css` 为准；浅色定义在 `design-platform.css` 167–266 行，深色在 285–379 行。
 - 设计稿里的十六进制值只作为对照记录，实现一律写 `var(--dsw-*)` 或基于它们派生。
@@ -165,7 +165,7 @@
 - 字号用上表数值；不得再出现 9px、10px、10.5px 的文本。
 - 间距只用上表刻度，不加任意值。
 - 保持内联样式写法，不引入 CSS 文件；需要伪类（hover、focus-visible）时用 React 状态或事件切换内联样式。
-- `client.js` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象。
+- `client/index.js` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象；客户端由 `scripts/build.mjs`（esbuild）打包成 `dist/client.js`，文件名与路径变化不改变本节约定。
 
 ## 不做
 

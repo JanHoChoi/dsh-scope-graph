@@ -12,13 +12,13 @@
   },
   "exports": {
     ".": "./index.js",
-    "./client": "./client.js",
+    "./client": "./dist/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "client.js",
+    "dist/client.js",
     "lib/*.js",
     "GUIDE.md",
     "cordis.patch.yml",
@@ -35,5 +35,13 @@
       "immediately": true,
       "inject": []
     }
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "prepare": "node scripts/build.mjs"
   }
 }

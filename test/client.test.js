@@ -1,15 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build } from 'esbuild'
+import { clientOptions } from '../scripts/build.mjs'
 
-function loadClientModule() {
-  let loaded
-  const windowStub = { __ModuleLoader__: { load(module) { loaded = module } } }
-  const source = readFile(new URL('../client.js', import.meta.url), 'utf8')
-  return source.then(text => {
+async function loadClientModule() {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-graph-client-'))
+  try {
+    const outfile = join(directory, 'client.js')
+    await build(clientOptions({ outfile, minify: false }))
+    const text = await readFile(outfile, 'utf8')
+    let loaded
+    const windowStub = { __ModuleLoader__: { load(module) { loaded = module } } }
     new Function('window', text)(windowStub)
     return loaded
-  })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 async function applyPlugin() {
@@ -76,5 +85,5 @@ test('未安装 better-sidebar 时照常注册', async () => {
 test('declares the web client manifest', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   assert.equal(manifest.dsh.client.platform, 'web')
-  assert.ok(manifest.exports['./client'])
+  assert.equal(manifest.exports['./client'], './dist/client.js')
 })
