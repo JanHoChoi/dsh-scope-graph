@@ -6,7 +6,7 @@
 
 - 目标稿：仓库根目录的 `design.pen`（提交 8786be2），三个 frame 分别是 Scope Board、Card Detail、Root Picker Dialog；设计稿只画了深色，本规范负责映射到宿主两套主题。
 - 主界面挂在 DSH 原生左侧栏条目（`sidebar.panellist`，order 5，标题 `dsh-scope-graph`）与主区键控面板（`main`）上；面板占满主区，插件不注册 better-sidebar 标签页。
-- 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client/index.js` 的内联样式里。
+- 只使用宿主主题 token，不写死颜色，不引入自定义主题或新依赖；样式集中在 `client/app.css`，组件只写 `sg-*` 类名，颜色通过 `.sg-root` 的 `--sg-*` 别名引用 `--dsw-*`；只有坐标、尺寸、状态色这类动态值走内联 `style`。
 - 图标是 vendored 的 lucide SVG path，来源、快照与许可见 [icons.md](icons.md)。
 - 宿主 token 取值以 DSH 仓库的 `packages/client/ui-theme/src/styles/design-platform.css`、`base.css`、`gradient-shadow-text.css` 为准；浅色定义在 `design-platform.css` 167–266 行，深色在 285–379 行。
 - 设计稿里的十六进制值只作为对照记录，实现一律写 `var(--dsw-*)` 或基于它们派生。
@@ -42,7 +42,9 @@
 
 设计稿里 chip 与图标按钮用 `#1E2128` 的抬升底，但宿主两套主题的 `bg-layer` 在浅色下与底色相同，抬升底无法通用，因此统一改成 `transparent` 加 1px 边框，再用悬停底色表达可点。
 
-浅色主题里 `--dsw-alias-bg-layer-1/2/3` 与 `bg-base` 同为 `neutral-bluish-00`，所以层级不能靠 layer 底色区分。泳道与卡片用 `label-primary` 的低比例混色表达：深色下卡片比泳道再亮一档，浅色下泳道压灰、卡片保持白色，两种主题都是“卡片浮在泳道上”。主题用 `document.body` 上的 `data-ds-dark-theme` 属性判断（宿主主题切换时会同步这个属性），判断结果只决定混色比例，不引入任何新颜色。
+浅色主题里 `--dsw-alias-bg-layer-1/2/3` 与 `bg-base` 同为 `neutral-bluish-00`，所以层级不能靠 layer 底色区分。泳道与卡片用 `label-primary` 的低比例混色表达：深色下卡片比泳道再亮一档，浅色下泳道压灰、卡片保持白色，两种主题都是“卡片浮在泳道上”。主题切换由宿主的 `body[data-ds-dark-theme]` 驱动，两套混色比例写在 `client/app.css` 的同名属性选择器里，判断不再进 JS。
+
+`.sg-root` 定义一层别名并映射到上表 token：`--sg-ink`、`--sg-ink-2`、`--sg-ink-3`、`--sg-line`、`--sg-line-2`、`--sg-bg`、`--sg-sidebar`、`--sg-accent`、`--sg-success`、`--sg-warn`、`--sg-error`、`--sg-hover`、`--sg-active`、`--sg-mask`、`--sg-brand`、`--sg-skeleton`、`--sg-elevation`、`--sg-font-mono`；组件样式只引用别名，不直接写 `--dsw-*`。
 
 不覆盖宿主滚动条，沿用宿主默认样式。
 
@@ -145,9 +147,9 @@
 ## 动效与可访问性
 
 - 只做 120ms 的 `ease` 过渡：悬停底色、边框与选中描边。列表渲染、刷新、加载、视图切换不做动画。
-- 尊重系统“减少动态效果”设置：`window.matchMedia('(prefers-reduced-motion: reduce)').matches` 为真时把过渡时长设为 0，不改变任何布局。
+- 尊重系统“减少动态效果”设置：`client/app.css` 里用 `@media (prefers-reduced-motion: reduce)` 把过渡时长设为 0，不改变任何布局，也不依赖 JS 判断。
 - 没有纯颜色编码的信息；状态点旁边必须有文字。
-- 键盘：卡片可聚焦，聚焦时用 2px `state-business-primary` 轮廓；按钮沿用宿主默认聚焦样式；Enter 与空格触发主要动作；Esc 关闭对话框与状态选择器。
+- 键盘：卡片可聚焦，聚焦时用 2px `state-business-primary` 轮廓（`:focus-visible`）；按钮沿用宿主默认聚焦样式；Enter 与空格触发主要动作；Esc 关闭对话框与状态选择器。
 - 加载用 `bg-skeleton` 的占位块，不用“加载中…”文本；空态、错误态在 polish-states 里定稿。
 
 ## 图标操作
@@ -164,7 +166,8 @@
 - 颜色只允许写 `var(--dsw-*)` 或由它们构成的 `color-mix()`；新增颜色前先查宿主 token 表。
 - 字号用上表数值；不得再出现 9px、10px、10.5px 的文本。
 - 间距只用上表刻度，不加任意值。
-- 保持内联样式写法，不引入 CSS 文件；需要伪类（hover、focus-visible）时用 React 状态或事件切换内联样式。
+- 保持一份样式表：`client/app.css` 由 esbuild 以字符串打进 bundle，插件激活时注入单个 `<style data-scope-graph>`；hover、focus-visible、禁用态用 CSS 伪类，不再用 React 状态模拟。
+- 动态值只走内联 `style`：卡片与泳道的坐标、泳道高度、状态色、骨架条宽度；其余属性一律落在类名里。
 - `client/index.js` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象；客户端由 `scripts/build.mjs`（esbuild）打包成 `dist/client.js`，文件名与路径变化不改变本节约定。
 
 ## 不做

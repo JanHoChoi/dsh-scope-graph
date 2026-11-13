@@ -1,4 +1,5 @@
 import React from 'react'
+import appCss from './app.css'
 
 const h = React.createElement
 
@@ -31,228 +32,23 @@ const SCOPE_COLORS = {
   abandoned: 'var(--dsw-alias-state-error-primary)',
 }
 const ACCENT = 'var(--dsw-alias-state-business-primary)'
-const MONO = 'var(--ds-font-family-code)'
-const RAIL_WIDTH = 216
 const DUAL_PANE_MIN = 880
 const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
 const PANEL_ID = 'scope-graph'
 const PANEL_TITLE = 'dsh-scope-graph'
 const SIDEBAR_ORDER = 5
+const STYLE_ID = 'scope-graph-styles'
 
-const styles = {
-  root: {
-    position: 'relative', display: 'flex', height: '100%', minHeight: 0, overflow: 'hidden',
-    color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-base)',
-    fontSize: 12, lineHeight: 1.5,
-  },
-  rail: {
-    flex: `0 0 ${RAIL_WIDTH}px`, width: RAIL_WIDTH, display: 'flex', flexDirection: 'column',
-    gap: 14, padding: '14px 12px', boxSizing: 'border-box', overflow: 'hidden',
-    background: 'var(--dsw-specific-sidebar-fill)', borderRight: '1px solid var(--dsw-alias-border-l1)',
-  },
-  railHeader: { display: 'flex', alignItems: 'center', gap: 7 },
-  railTitle: { fontSize: 13, fontWeight: 600, flex: '1 1 auto' },
-  railIconButton: {
-    display: 'grid', placeItems: 'center', width: 22, height: 22, padding: 0, cursor: 'pointer',
-    border: '1px solid transparent', borderRadius: 6, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)',
-  },
-  rootChip: {
-    display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, padding: '6px 8px', cursor: 'pointer',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)', fontSize: 11, textAlign: 'left',
-  },
-  rootPath: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  groupLabel: {
-    fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', letterSpacing: 0.5,
-    marginTop: 2,
-  },
-  railList: { display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' },
-  scopeItem: {
-    display: 'flex', flexDirection: 'column', gap: 5, padding: '8px 10px', cursor: 'pointer',
-    border: '1px solid transparent', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-primary)', textAlign: 'left',
-  },
-  scopeItemActive: {
-    background: 'color-mix(in srgb, var(--dsw-alias-label-primary) 7%, var(--dsw-specific-sidebar-fill))',
-    border: '1px solid var(--dsw-alias-border-l2)',
-  },
-  scopeItemRow: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 },
-  scopeItemName: { flex: '1 1 auto', minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  scopeItemNameIdle: { fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' },
-  scopeItemMeta: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  doctorCard: {
-    display: 'flex', flexDirection: 'column', gap: 3, width: '100%', padding: '8px 10px', cursor: 'pointer',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent', textAlign: 'left',
-  },
-  doctorCardError: {
-    borderColor: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent)',
-    background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)',
-  },
-  railFooter: { marginTop: 'auto' },
-  newScopeButton: {
-    display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '7px 10px', cursor: 'pointer',
-    border: '1px solid transparent', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)', fontSize: 12, textAlign: 'left',
-  },
-  main: { flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', flexDirection: 'column', gap: 10, padding: '15px 18px', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
-  headerRow: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
-  scopeTitle: { fontSize: 20, fontWeight: 600, lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' },
-  goal: { fontSize: 13, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
-  metaRow: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
-  meta: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
-  spacer: { flex: '1 1 auto' },
-  body: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 18px' },
-  section: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
-  sectionHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  sectionTitle: { fontSize: 12, fontWeight: 600 },
-  hint: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
-  dot: { width: 5, height: 5, borderRadius: 3, flex: '0 0 auto' },
-  graphScroll: { overflowX: 'auto', overflowY: 'hidden', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
-  graphCanvas: { position: 'relative' },
-  lane: { position: 'absolute', top: 0, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
-  laneHead: { position: 'absolute', display: 'flex', alignItems: 'center', gap: 6, height: 16, fontSize: 11, color: 'var(--dsw-alias-label-secondary)' },
-  laneHeadCount: { color: 'var(--dsw-alias-label-tertiary)' },
-  edgeLayer: { position: 'absolute', left: 0, top: 0, pointerEvents: 'none' },
-  card: {
-    position: 'absolute', display: 'flex', flexDirection: 'column', gap: 6, boxSizing: 'border-box',
-    width: CARD.width, height: CARD.height, overflow: 'hidden', padding: '10px 12px',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, cursor: 'pointer',
-    outline: 'none', textAlign: 'left',
-  },
-  cardTop: { display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 },
-  cardId: { flex: '1 1 auto', minWidth: 0, fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  cardState: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' },
-  cardTitle: {
-    display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
-    fontSize: 13, fontWeight: 600, lineHeight: 1.4, letterSpacing: '0.2px',
-    overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)', transition: 'color 120ms ease',
-  },
-  cardTitleHovered: { color: 'var(--dsw-alias-state-business-primary)' },
-  cardGoal: {
-    display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
-    fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-tertiary)',
-  },
-  addTile: {
-    position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-    gap: 2, boxSizing: 'border-box', width: CARD.width, height: CARD.tile, padding: 8, cursor: 'pointer',
-    border: '1px dashed var(--dsw-alias-border-l2)', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)',
-  },
-  pill: { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 20, fontSize: 11, lineHeight: '16px', flex: '0 0 auto', whiteSpace: 'nowrap' },
-  pillDot: { width: 5, height: 5, borderRadius: 3 },
-  button: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, height: 30,
-    padding: '0 12px', cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l1)',
-    borderRadius: 8, background: 'transparent', color: 'var(--dsw-alias-label-secondary)',
-    fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap',
-  },
-  buttonPrimary: {
-    border: '1px solid transparent', background: 'var(--dsw-alias-brand-primary)',
-    color: 'var(--dsw-alias-bg-base)', fontWeight: 600,
-  },
-  buttonDanger: {
-    border: '1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent)',
-    color: 'var(--dsw-alias-state-error-primary)',
-  },
-  buttonDisabled: { opacity: 0.45, cursor: 'not-allowed' },
-  iconButton: {
-    display: 'grid', placeItems: 'center', width: 26, height: 26, padding: 0, cursor: 'pointer',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)',
-  },
-  iconButtonDisabled: { opacity: 0.4, cursor: 'not-allowed' },
-  iconButtonDanger: { color: 'var(--dsw-alias-state-error-primary)' },
-  scopeBar: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
-  scopeChip: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', cursor: 'pointer',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 20, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)', fontSize: 12, whiteSpace: 'nowrap',
-  },
-  scopeChipActive: { border: `1px solid ${ACCENT}`, color: 'var(--dsw-alias-label-primary)' },
-  noteList: { display: 'flex', flexDirection: 'column', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, overflow: 'hidden' },
-  noteRow: {
-    display: 'flex', alignItems: 'center', gap: 9, padding: '8px 12px', cursor: 'pointer',
-    border: 0, borderTop: '1px solid var(--dsw-alias-border-l1)', background: 'transparent',
-    color: 'var(--dsw-alias-label-primary)', textAlign: 'left', fontSize: 12, minWidth: 0,
-  },
-  noteRowFirst: { borderTop: 0 },
-  noteSummary: { flex: '1 1 auto', minWidth: 0, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  notePlain: { padding: '8px 12px', borderTop: '1px solid var(--dsw-alias-border-l1)', fontSize: 12, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
-  fileChip: {
-    display: 'inline-flex', alignItems: 'center', padding: '1px 6px', borderRadius: 4,
-    border: '1px solid var(--dsw-alias-border-l1)', fontSize: 11, fontFamily: MONO,
-    color: 'var(--dsw-alias-label-secondary)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-  },
-  settledRow: {
-    display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '8px 12px', cursor: 'pointer',
-    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, background: 'transparent',
-    color: 'var(--dsw-alias-label-secondary)', textAlign: 'left', fontSize: 11,
-  },
-  detailTop: { display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 18px', borderBottom: '1px solid var(--dsw-alias-border-l1)' },
-  breadcrumb: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary)' },
-  crumbButton: { border: 0, background: 'transparent', padding: 0, cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)', fontSize: 12 },
-  detailTitleRow: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  detailTitle: { fontSize: 20, fontWeight: 600, lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' },
-  detailBody: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 18px' },
-  detailSection: { display: 'flex', flexDirection: 'column', gap: 6 },
-  detailLabel: { fontSize: 12, fontWeight: 600, color: 'var(--dsw-alias-label-tertiary)' },
-  detailText: { fontSize: 13, lineHeight: 1.6, overflowWrap: 'anywhere' },
-  depRow: { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid var(--dsw-alias-border-l1)', minWidth: 0 },
-  depTitle: { flex: '1 1 auto', minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  depId: { fontSize: 11, fontFamily: MONO, color: 'var(--dsw-alias-label-tertiary)' },
-  actionBar: { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderTop: '1px solid var(--dsw-alias-border-l1)' },
-  overlay: {
-    position: 'absolute', inset: 0, zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'center',
-    padding: 16, background: 'var(--dsw-alias-bg-mask-2)', boxSizing: 'border-box',
-  },
-  dialog: {
-    width: 'min(440px, 100%)', maxHeight: '100%', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 10,
-    padding: '14px 18px', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)',
-    border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 12, boxShadow: 'var(--dsw-elevation-panel)',
-  },
-  dialogTitle: { display: 'flex', alignItems: 'center', gap: 8 },
-  dialogTitleText: { flex: '1 1 auto', fontSize: 13, fontWeight: 600 },
-  dialogText: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' },
-  field: { display: 'flex', flexDirection: 'column', gap: 4 },
-  fieldLabel: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
-  input: {
-    width: '100%', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)',
-    border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8,
-    color: 'var(--dsw-alias-label-primary)', padding: '6px 8px', fontSize: 12,
-  },
-  textarea: {
-    width: '100%', boxSizing: 'border-box', minHeight: 120, resize: 'vertical',
-    background: 'var(--dsw-alias-bg-base)', border: '1px solid var(--dsw-alias-border-l2)',
-    borderRadius: 8, color: 'var(--dsw-alias-label-primary)', padding: '6px 8px', fontSize: 12,
-  },
-  dialogActions: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 },
-  errorText: { fontSize: 11, color: 'var(--dsw-alias-state-error-primary)', overflowWrap: 'anywhere' },
-  emptyBox: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, padding: '16px 18px',
-    border: '1px dashed var(--dsw-alias-border-l2)', borderRadius: 8, color: 'var(--dsw-alias-label-secondary)',
-  },
-  skeleton: { height: 12, borderRadius: 4, background: 'var(--dsw-alias-bg-skeleton)' },
-}
 
 function mix(token, percent, base) {
   return `color-mix(in srgb, ${token} ${percent}%, ${base})`
 }
 
-function isDarkTheme() {
-  const body = globalThis.document?.body
-  return body !== undefined && body.hasAttribute('data-ds-dark-theme')
+/** 拼接 className：忽略 false/undefined 分支。 */
+function cx(...parts) {
+  return parts.filter(Boolean).join(' ')
 }
 
-function surfaces(dark) {
-  return {
-    lane: mix('var(--dsw-alias-label-primary)', dark ? 4 : 5, 'var(--dsw-alias-bg-base)'),
-    card: dark ? mix('var(--dsw-alias-label-primary)', 9, 'var(--dsw-alias-bg-base)') : 'var(--dsw-alias-bg-base)',
-    hover: 'var(--dsw-alias-interactive-bg-hover)',
-    railActive: mix('var(--dsw-alias-label-primary)', 7, 'var(--dsw-specific-sidebar-fill)'),
-  }
-}
 
 function muted(color, percent) {
   return mix(color, percent, 'transparent')
@@ -320,25 +116,28 @@ const ICONS = {
 function pill(text, color, options = {}) {
   const solid = options.solid === true
   return h('span', {
+    className: 'sg-pill',
     style: {
-      ...styles.pill,
       color,
       border: `1px solid ${muted(color, solid ? 40 : 55)}`,
       background: solid ? muted(color, 14) : 'transparent',
     },
     title: options.title,
   },
-    options.dot === true ? h('span', { style: { ...styles.pillDot, background: color } }) : null,
+    options.dot === true ? h('span', { className: 'sg-pill-dot', style: { background: color } }) : null,
     text,
   )
 }
 
 function statusDot(color, size = 5) {
-  return h('span', { style: { width: size, height: size, borderRadius: size, background: color, flex: '0 0 auto' } })
+  return h('span', {
+    className: 'sg-tiny-dot',
+    style: { width: size, height: size, borderRadius: size, background: color },
+  })
 }
 
 function metaText(children) {
-  return h('span', { style: styles.meta }, children)
+  return h('span', { className: 'sg-meta' }, children)
 }
 
 function formatDate(value) {
@@ -428,8 +227,7 @@ function layoutGraph(cards) {
   return { width, height, lanes, placements, edges }
 }
 
-function CardNode({ placement, surface, selected, hovered, transition, onOpen, onHover, onFocusChange }) {
-  const [focused, setFocused] = React.useState(false)
+function CardNode({ placement, selected, onOpen, onHover, onFocusChange }) {
   const card = placement.card
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
@@ -437,17 +235,8 @@ function CardNode({ placement, surface, selected, hovered, transition, onOpen, o
     ? `${title}\n${card.goal}`
     : title
   return h('div', {
-    style: {
-      ...styles.card,
-      left: placement.x,
-      top: placement.y,
-      background: surface.card,
-      backgroundImage: hovered ? 'linear-gradient(var(--dsw-alias-interactive-bg-hover), var(--dsw-alias-interactive-bg-hover))' : 'none',
-      borderColor: selected ? ACCENT : (hovered ? 'var(--dsw-alias-border-l2)' : 'var(--dsw-alias-border-l1)'),
-      boxShadow: selected ? `0 0 0 1px ${ACCENT}` : (focused ? `0 0 0 2px ${ACCENT}` : 'none'),
-      transition,
-      zIndex: 2,
-    },
+    className: cx('sg-card', selected && 'is-selected'),
+    style: { left: placement.x, top: placement.y },
     role: 'button',
     tabIndex: 0,
     'aria-label': `${card.id}，${CARD_LABELS[card.state] || card.state}`,
@@ -455,21 +244,21 @@ function CardNode({ placement, surface, selected, hovered, transition, onOpen, o
     onClick: () => onOpen(card.id),
     onMouseEnter: () => onHover(card.id),
     onMouseLeave: () => onHover(''),
-    onFocus: () => { setFocused(true); onFocusChange(card.id) },
-    onBlur: () => { setFocused(false); onFocusChange('') },
+    onFocus: () => onFocusChange(card.id),
+    onBlur: () => onFocusChange(''),
     onKeyDown: event => {
       if (event.key !== 'Enter' && event.key !== ' ') return
       event.preventDefault()
       onOpen(card.id)
     },
   },
-  h('div', { style: styles.cardTop },
-    h('span', { style: styles.cardId }, card.id),
+  h('div', { className: 'sg-card-top' },
+    h('span', { className: 'sg-card-id' }, card.id),
     statusDot(color, 5),
-    h('span', { style: { ...styles.cardState, color } }, CARD_LABELS[card.state] || card.state),
+    h('span', { className: 'sg-card-state', style: { color } }, CARD_LABELS[card.state] || card.state),
   ),
-  h('div', { style: { ...styles.cardTitle, ...(hovered ? styles.cardTitleHovered : null) } }, title),
-  card.goal ? h('div', { style: styles.cardGoal }, card.goal) : null,
+  h('div', { className: 'sg-card-title' }, title),
+  card.goal ? h('div', { className: 'sg-card-goal' }, card.goal) : null,
   )
 }
 
@@ -494,8 +283,6 @@ function ScopeBoard(props) {
   const [expandedDepId, setExpandedDepId] = useState('')
   const [draft, setDraft] = useState({})
   const [width, setWidth] = useState(0)
-  const [dark, setDark] = useState(false)
-  const [reduceMotion, setReduceMotion] = useState(false)
   const [settledOpen, setSettledOpen] = useState(false)
   const [rootDismissed, setRootDismissed] = useState(false)
   const rootRef = useRef(null)
@@ -503,8 +290,6 @@ function ScopeBoard(props) {
   const savedScrollTop = useRef(0)
   const visible = props?.visible !== false
   const ctx = props?.ctx
-  const surface = surfaces(dark)
-  const transition = reduceMotion ? 'none' : 'background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease'
 
   useEffect(() => {
     if (!visible) return undefined
@@ -541,25 +326,6 @@ function ScopeBoard(props) {
       source.close()
     }
   }, [visible])
-
-  useEffect(() => {
-    const body = globalThis.document?.body
-    if (body === undefined) return undefined
-    const sync = () => setDark(body.hasAttribute('data-ds-dark-theme'))
-    sync()
-    const observer = new MutationObserver(sync)
-    observer.observe(body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (media === undefined) return undefined
-    const sync = () => setReduceMotion(media.matches)
-    sync()
-    media.addEventListener?.('change', sync)
-    return () => media.removeEventListener?.('change', sync)
-  }, [])
 
   useEffect(() => {
     const element = rootRef.current
@@ -731,11 +497,7 @@ function ScopeBoard(props) {
   function scopeActionButton({ label, title, icon, danger, disabled, onClick }) {
     return h('button', {
       type: 'button',
-      style: {
-        ...styles.iconButton,
-        ...(danger === true ? styles.iconButtonDanger : null),
-        ...(disabled === true ? styles.iconButtonDisabled : null),
-      },
+      className: cx('sg-icon-button', danger === true && 'is-danger'),
       title,
       'aria-label': label,
       'aria-disabled': disabled === true ? 'true' : undefined,
@@ -819,27 +581,27 @@ function ScopeBoard(props) {
   function noteRows(owner, notesDir) {
     const notes = owner?.notes ?? []
     if (notes.length === 0) return null
-    return h('div', { style: styles.noteList },
+    return h('div', { className: 'sg-note-list' },
       notes.map((note, index) => {
         if (typeof note === 'string') {
-          return h('div', { key: `s${index}`, style: { ...styles.notePlain, borderTop: index === 0 ? 0 : styles.notePlain.borderTop } }, note)
+          return h('div', { key: `s${index}`, className: 'sg-note-plain' }, note)
         }
         const file = typeof note?.file === 'string' ? note.file : ''
         const label = typeof note?.summary === 'string' && note.summary !== '' ? note.summary : file
         if (file === '') {
-          return h('div', { key: `f${index}`, style: { ...styles.notePlain, borderTop: index === 0 ? 0 : styles.notePlain.borderTop } }, label || '（空 note）')
+          return h('div', { key: `f${index}`, className: 'sg-note-plain' }, label || '（空 note）')
         }
         return h('button', {
           key: `f${index}`,
           type: 'button',
-          style: { ...styles.noteRow, borderTop: index === 0 ? 0 : styles.noteRow.borderTop },
+          className: 'sg-note-row',
           onClick: () => openNote(notesDir, file),
           title: `打开 ${file}`,
         },
-        h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.quote(12)),
-        h('span', { style: styles.noteSummary }, label || file),
-        h('span', { style: styles.fileChip }, file),
-        h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.chevronRight(12)),
+        h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.quote(12)),
+        h('span', { className: 'sg-note-summary' }, label || file),
+        h('span', { className: 'sg-file-chip' }, file),
+        h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.chevronRight(12)),
         )
       }),
     )
@@ -848,9 +610,9 @@ function ScopeBoard(props) {
   function graphView() {
     const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
     if (activeCards.length === 0) {
-      return h('div', { style: styles.emptyBox },
+      return h('div', { className: 'sg-empty-box' },
         h('span', null, '这个 scope 还没有活跃卡片。'),
-        h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
+        h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: () => startNewCard() }, '新建卡片'),
       )
     }
     const layout = layoutGraph(activeCards)
@@ -858,14 +620,15 @@ function ScopeBoard(props) {
     const lastLaneCards = layout.placements.filter(placement => placement.level === lastLane.level).map(placement => placement.card.id)
     const tileY = CARD.pad + CARD.head + lastLaneCards.length * CARD.height + lastLaneCards.length * CARD.cardGap
     const highlight = hoveredCardId || selectedCardId || focusedCardId
-    return h('div', { style: styles.graphScroll },
-      h('div', { style: { ...styles.graphCanvas, width: layout.width, height: layout.height } },
+    return h('div', { className: 'sg-graph-scroll' },
+      h('div', { className: 'sg-graph-canvas', style: { width: layout.width, height: layout.height } },
         layout.lanes.map(lane => h('div', {
           key: `lane-${lane.level}`,
-          style: { ...styles.lane, left: lane.x, width: CARD.lane, height: layout.height, background: surface.lane },
+          className: 'sg-lane',
+          style: { left: lane.x, width: CARD.lane, height: layout.height },
         })),
         h('svg', {
-          style: styles.edgeLayer,
+          className: 'sg-edge-layer',
           width: layout.width,
           height: layout.height,
           viewBox: `0 0 ${layout.width} ${layout.height}`,
@@ -880,31 +643,30 @@ function ScopeBoard(props) {
         }))),
         layout.lanes.map(lane => h('div', {
           key: `head-${lane.level}`,
-          style: { ...styles.laneHead, left: lane.x + CARD.pad, top: CARD.pad },
+          className: 'sg-lane-head',
+          style: { left: lane.x + CARD.pad },
         },
-        h('span', { style: { fontWeight: 600 } }, `第 ${lane.level + 1} 层`),
-        h('span', { style: styles.laneHeadCount }, `${lane.count} 张`),
+        h('span', { className: 'sg-bold' }, `第 ${lane.level + 1} 层`),
+        h('span', { className: 'sg-lane-head-count' }, `${lane.count} 张`),
         )),
         layout.placements.map(placement => h(CardNode, {
           key: placement.card.id,
           placement,
-          surface,
-          transition,
           selected: placement.card.id === selectedCardId,
-          hovered: placement.card.id === hoveredCardId,
           onOpen: openCard,
           onHover: setHoveredCardId,
           onFocusChange: setFocusedCardId,
         })),
         h('button', {
           type: 'button',
-          style: { ...styles.addTile, left: lastLane.x + CARD.pad, top: tileY },
+          className: 'sg-add-tile',
+          style: { left: lastLane.x + CARD.pad, top: tileY },
           onClick: () => startNewCard(lastLaneCards),
           title: '新建下游卡片，自动带上 depends-on',
         },
-        h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.plus(14)),
-        h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)' } }, '新建下游卡片'),
-        h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '自动补 depends-on'),
+        h('span', { className: 'sg-muted-2' }, ICONS.plus(14)),
+        h('span', { className: 'sg-note-sub' }, '新建下游卡片'),
+        h('span', { className: 'sg-hint' }, '自动补 depends-on'),
         ),
       ),
     )
@@ -917,24 +679,24 @@ function ScopeBoard(props) {
     const warnings = report.warnings ?? []
     const items = [...errors.map(item => ({ ...item, level: 'error' })), ...warnings.map(item => ({ ...item, level: 'warn' }))]
     return h('div', {
+      className: 'sg-doctor-banner',
       style: {
-        display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', borderRadius: 8,
         border: '1px solid ' + muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 40),
         background: muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 8),
       },
     },
-    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 } },
+    h('div', { className: 'sg-doctor-title' },
       h('span', { style: { color: errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, ICONS.doctor(14)),
       h('span', null, `${doctorView === 'scope' ? `doctor · 当前 scope${report.scopeId ? `（${report.scopeId}）` : ''}` : 'doctor · 全部'}：${errors.length} 个错误，${warnings.length} 个警告`),
-      h('span', { style: styles.spacer }),
-      h('button', { type: 'button', style: { ...styles.button, height: 24, padding: '0 8px' }, onClick: () => setDoctorView('') }, '收起'),
+      h('span', { className: 'sg-spacer' }),
+      h('button', { type: 'button', className: 'sg-button sg-button-compact', onClick: () => setDoctorView('') }, '收起'),
     ),
     items.length === 0
-      ? h('div', { style: styles.hint }, doctorView === 'scope' ? '当前 scope 没有发现问题。' : '没有发现问题。')
-      : items.map((item, index) => h('div', { key: index, style: { display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 11, overflowWrap: 'anywhere' } },
-        h('span', { style: { color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', flex: '0 0 auto' } }, item.level === 'error' ? '错误' : '警告'),
-        item.file ? h('button', { type: 'button', style: { ...styles.crumbButton, fontFamily: MONO, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: () => openRawFile(item.file), title: item.file }, item.file) : null,
-        h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, item.message),
+      ? h('div', { className: 'sg-hint' }, doctorView === 'scope' ? '当前 scope 没有发现问题。' : '没有发现问题。')
+      : items.map((item, index) => h('div', { key: index, className: 'sg-finding-row' },
+        h('span', { className: 'sg-no-shrink', style: { color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, item.level === 'error' ? '错误' : '警告'),
+        item.file ? h('button', { type: 'button', className: 'sg-crumb-button sg-file-link', onClick: () => openRawFile(item.file), title: item.file }, item.file) : null,
+        h('span', { className: 'sg-muted' }, item.message),
       )),
     )
   }
@@ -942,28 +704,28 @@ function ScopeBoard(props) {
   function settledSection() {
     const settledCards = cards.filter(item => item.error === undefined && (item.state === 'done' || item.state === 'dropped'))
     if (settledCards.length === 0) return null
-    return h('div', { style: styles.section },
+    return h('div', { className: 'sg-section' },
       h('button', {
         type: 'button',
-        style: { ...styles.settledRow },
+        className: 'sg-settled-row',
         onClick: () => setSettledOpen(value => !value),
       },
-      h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.check(12)),
-      h('span', { style: { flex: '1 1 auto', color: 'var(--dsw-alias-label-secondary)' } }, `已完结 · ${settledCards.length}`),
-      h('span', { style: styles.hint }, settledOpen ? '收起' : '展开'),
+      h('span', { className: 'sg-muted-2' }, ICONS.check(12)),
+      h('span', { className: 'sg-grow sg-muted' }, `已完结 · ${settledCards.length}`),
+      h('span', { className: 'sg-hint' }, settledOpen ? '收起' : '展开'),
       ),
       settledOpen
-        ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+        ? h('div', { className: 'sg-stack' },
           settledCards.map(item => h('button', {
             key: item.id,
             type: 'button',
-            style: { ...styles.settledRow },
+            className: 'sg-settled-row',
             onClick: () => openCard(item.id),
           },
           statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-          h('span', { style: { flex: '1 1 auto', fontSize: 12, color: 'var(--dsw-alias-label-primary)' } }, item.title || item.id),
-          h('span', { style: { ...styles.depId } }, item.id),
-          h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
+          h('span', { className: 'sg-grow sg-small-text' }, item.title || item.id),
+          h('span', { className: 'sg-dep-id' }, item.id),
+          h('span', { className: 'sg-hint' }, CARD_LABELS[item.state] || item.state),
           )),
         )
         : null,
@@ -983,13 +745,13 @@ function ScopeBoard(props) {
     const archiveReason = current.state !== 'done' && current.state !== 'abandoned'
       ? `当前状态为「${stateLabel}」，不能归档`
       : `仍有 ${openCards} 张卡片未完结`
-    return h('div', { style: styles.header },
-      h('div', { style: styles.headerRow },
-        h('span', { style: styles.scopeTitle }, current.title || current.id),
+    return h('div', { className: 'sg-header' },
+      h('div', { className: 'sg-header-row' },
+        h('span', { className: 'sg-scope-title' }, current.title || current.id),
         current.archived === true
           ? pill('archived', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })
           : pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
-        h('span', { style: styles.spacer }),
+        h('span', { className: 'sg-spacer' }),
         scopeActionButton({
           label: current.state === 'active' ? '暂停' : '恢复',
           title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
@@ -1027,22 +789,22 @@ function ScopeBoard(props) {
           onClick: removeScope,
         }) : null,
         h('button', {
-          type: 'button', style: styles.iconButton, title: '刷新', 'aria-label': '刷新',
+          type: 'button', className: 'sg-icon-button', title: '刷新', 'aria-label': '刷新',
           onClick: () => setReloadKey(value => value + 1), disabled: busy,
         }, ICONS.refresh(13)),
         h('button', {
-          type: 'button', style: styles.iconButton, title: 'scope_doctor（当前 scope）', 'aria-label': 'scope_doctor（当前 scope）',
+          type: 'button', className: 'sg-icon-button', title: 'scope_doctor（当前 scope）', 'aria-label': 'scope_doctor（当前 scope）',
           onClick: () => runDoctor('scope'),
         }, ICONS.doctor(13)),
       ),
-      current.goal ? h('div', { style: styles.goal }, current.goal) : null,
-      h('div', { style: styles.metaRow },
+      current.goal ? h('div', { className: 'sg-goal' }, current.goal) : null,
+      h('div', { className: 'sg-meta-row' },
         current.created ? metaText(formatDate(current.created)) : null,
         metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`),
         counts.review > 0 ? metaText(`${counts.review} 待确认`) : null,
         metaText(`${counts.notes} 条 note`),
-        h('span', { style: styles.spacer }),
-        h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
+        h('span', { className: 'sg-spacer' }),
+        h('button', { type: 'button', className: 'sg-button', onClick: startNote }, '写 note'),
       ),
     )
   }
@@ -1065,49 +827,49 @@ function ScopeBoard(props) {
       : `仍有 ${blockedDownstream.length} 张下游未完成，不能丢弃`
     const depRow = (item) => {
       const expanded = expandedDepId === item.id
-      return h('div', { key: item.id, style: { display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
+      return h('div', { key: item.id, className: 'sg-dep-section' },
         h('button', {
           type: 'button',
-          style: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 0', border: 0, background: 'transparent', cursor: 'pointer', color: 'inherit', textAlign: 'left' },
+          className: 'sg-dep-toggle',
           onClick: () => setExpandedDepId(expanded ? '' : item.id),
           'aria-expanded': expanded,
         },
           statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-          h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
-            h('span', { style: { fontSize: 13, color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
-          h('span', { style: styles.depId }, item.id),
-          h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
-          h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, expanded ? ICONS.chevronDown(10) : ICONS.chevronRight(10)),
+          h('span', { className: 'sg-grow' },
+            h('span', { className: 'sg-dep-name' }, item.title || item.id)),
+          h('span', { className: 'sg-dep-id' }, item.id),
+          h('span', { className: 'sg-hint' }, CARD_LABELS[item.state] || item.state),
+          h('span', { className: 'sg-muted-2 sg-no-shrink' }, expanded ? ICONS.chevronDown(10) : ICONS.chevronRight(10)),
         ),
-        expanded ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 0 10px 17px' } },
-          h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '目标'),
-          h('div', { style: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' } }, item.goal || '未填写'),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-            h('span', { style: styles.hint }, `验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`),
-            h('span', { style: styles.spacer }),
-            h('button', { type: 'button', style: { ...styles.crumbButton, color: ACCENT, display: 'inline-flex', alignItems: 'center', gap: 3 }, onClick: () => openCard(item.id) },
+        expanded ? h('div', { className: 'sg-dep-body' },
+          h('div', { className: 'sg-hint' }, '目标'),
+          h('div', { className: 'sg-dep-goal' }, item.goal || '未填写'),
+          h('div', { className: 'sg-row-tight' },
+            h('span', { className: 'sg-hint' }, `验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`),
+            h('span', { className: 'sg-spacer' }),
+            h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-accent', onClick: () => openCard(item.id) },
               '打开详情', ICONS.chevronRight(10)),
           ),
         ) : null,
       )
     }
     return [
-      h('div', { key: 'top', style: styles.detailTop },
-        h('div', { style: styles.breadcrumb },
-          h('button', { type: 'button', style: { ...styles.crumbButton, display: 'inline-flex', alignItems: 'center', gap: 4 }, onClick: backToBoard },
-            h('span', { style: { display: 'inline-flex' } }, ICONS.back(12)),
+      h('div', { key: 'top', className: 'sg-detail-top' },
+        h('div', { className: 'sg-breadcrumb' },
+          h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-inline', onClick: backToBoard },
+            h('span', { className: 'sg-inline' }, ICONS.back(12)),
             h('span', null, `${current.title || current.id} / 卡片图`),
           ),
           h('span', null, '/'),
           h('span', null, '卡片详情'),
         ),
-        h('div', { style: styles.detailTitleRow },
-          h('span', { style: styles.detailTitle }, cardItem.title || cardItem.id),
-          h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' } },
+        h('div', { className: 'sg-detail-title-row' },
+          h('span', { className: 'sg-detail-title' }, cardItem.title || cardItem.id),
+          h('span', { className: 'sg-state-line', style: { color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' } },
             statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6),
             cardStateLabel,
           ),
-          h('span', { style: styles.spacer }),
+          h('span', { className: 'sg-spacer' }),
           scopeActionButton({
             label: cardItem.state === 'dropped' ? '恢复' : '开始',
             title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
@@ -1130,52 +892,52 @@ function ScopeBoard(props) {
             onClick: () => updateCardState('dropped'),
           }),
         ),
-        h('div', { style: styles.metaRow },
-          h('span', { style: styles.fileChip }, cardItem.id),
+        h('div', { className: 'sg-meta-row' },
+          h('span', { className: 'sg-file-chip' }, cardItem.id),
           metaText(`验收 ${criteria.length} 条`),
           metaText(`${(cardItem.notes ?? []).length} 条 note`),
           metaText(`上游 ${upstream.length} · 下游 ${downstream.length}`),
         ),
       ),
-      h('div', { key: 'body', style: styles.detailBody },
-        h('div', { style: styles.detailSection },
-          h('div', { style: styles.detailLabel }, '目标'),
-          h('div', { style: styles.detailText }, cardItem.goal || '未填写'),
+      h('div', { key: 'body', className: 'sg-detail-body' },
+        h('div', { className: 'sg-detail-section' },
+          h('div', { className: 'sg-detail-label' }, '目标'),
+          h('div', { className: 'sg-detail-text' }, cardItem.goal || '未填写'),
         ),
-        h('div', { style: styles.detailSection },
-          h('div', { style: styles.detailLabel }, '验收标准'),
+        h('div', { className: 'sg-detail-section' },
+          h('div', { className: 'sg-detail-label' }, '验收标准'),
           criteria.length === 0
-            ? h('div', { style: styles.hint }, '没有验收标准。')
-            : criteria.map((criterion, index) => h('div', { key: index, style: { ...styles.depRow, gap: 6 } },
-              h('span', { style: { width: 5, height: 5, borderRadius: 3, background: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }),
-              h('span', { style: styles.detailText }, criterion),
+            ? h('div', { className: 'sg-hint' }, '没有验收标准。')
+            : criteria.map((criterion, index) => h('div', { key: index, className: 'sg-dep-row sg-dep-row-tight' },
+              h('span', { className: 'sg-tiny-dot' }),
+              h('span', { className: 'sg-detail-text' }, criterion),
             )),
         ),
-        h('div', { style: styles.detailSection },
-          h('div', { style: styles.detailLabel }, '依赖关系'),
-          h('div', { style: { display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' } },
-            h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('div', { style: styles.hint }, `上游 · ${upstream.length}`),
-              upstream.length === 0 ? h('div', { style: styles.hint }, '无上游') : upstream.map(depRow),
+        h('div', { className: 'sg-detail-section' },
+          h('div', { className: 'sg-detail-label' }, '依赖关系'),
+          h('div', { className: 'sg-deps' },
+            h('div', { className: 'sg-dep-col' },
+              h('div', { className: 'sg-hint' }, `上游 · ${upstream.length}`),
+              upstream.length === 0 ? h('div', { className: 'sg-hint' }, '无上游') : upstream.map(depRow),
             ),
-            h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('div', { style: styles.hint }, `下游 · ${downstream.length}`),
-              downstream.length === 0 ? h('div', { style: styles.hint }, '无下游') : downstream.map(depRow),
+            h('div', { className: 'sg-dep-col' },
+              h('div', { className: 'sg-hint' }, `下游 · ${downstream.length}`),
+              downstream.length === 0 ? h('div', { className: 'sg-hint' }, '无下游') : downstream.map(depRow),
             ),
           ),
         ),
-        h('div', { style: styles.detailSection },
-          h('div', { style: styles.sectionHead },
-            h('span', { style: styles.detailLabel }, `Notes · ${(cardItem.notes ?? []).length}`),
-            h('button', { type: 'button', style: { ...styles.crumbButton, marginLeft: 'auto' }, onClick: startNote }, '+ 写 note'),
+        h('div', { className: 'sg-detail-section' },
+          h('div', { className: 'sg-section-head' },
+            h('span', { className: 'sg-detail-label' }, `Notes · ${(cardItem.notes ?? []).length}`),
+            h('button', { type: 'button', className: 'sg-crumb-button sg-ml-auto', onClick: startNote }, '+ 写 note'),
           ),
-          noteRows(cardItem, current.notesDir) ?? h('div', { style: styles.hint }, '还没有 note。'),
+          noteRows(cardItem, current.notesDir) ?? h('div', { className: 'sg-hint' }, '还没有 note。'),
         ),
       ),
-      h('div', { key: 'action', style: styles.actionBar },
-        actionError ? h('span', { style: styles.errorText }, actionError) : null,
-        h('span', { style: styles.spacer }),
-        h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
+      h('div', { key: 'action', className: 'sg-action-bar' },
+        actionError ? h('span', { className: 'sg-error-text' }, actionError) : null,
+        h('span', { className: 'sg-spacer' }),
+        h('button', { type: 'button', className: 'sg-button', onClick: startNote }, '写 note'),
       ),
     ]
   }
@@ -1185,12 +947,12 @@ function ScopeBoard(props) {
     const noteList = noteRows(current, current.notesDir)
     if (current.error !== undefined) {
       return [
-        h('div', { key: 'header', style: styles.header },
-          h('div', { style: styles.headerRow }, h('span', { style: styles.scopeTitle }, current.id)),
+        h('div', { key: 'header', className: 'sg-header' },
+          h('div', { className: 'sg-header-row' }, h('span', { className: 'sg-scope-title' }, current.id)),
         ),
-        h('div', { key: 'body', style: styles.body },
-          h('div', { style: styles.emptyBox },
-            h('div', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-state-error-primary)' } }, '这个 scope 读取失败'),
+        h('div', { key: 'body', className: 'sg-body' },
+          h('div', { className: 'sg-empty-box' },
+            h('div', { className: 'sg-error-title' }, '这个 scope 读取失败'),
             h('div', null, current.error),
           ),
         ),
@@ -1198,28 +960,28 @@ function ScopeBoard(props) {
     }
     return [
       h('div', { key: 'header' }, scopeHeader()),
-      h('div', { key: 'body', ref: boardBodyRef, style: styles.body },
-        actionError ? h('div', { style: styles.errorText }, actionError) : null,
+      h('div', { key: 'body', ref: boardBodyRef, className: 'sg-body' },
+        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
         doctorBanner(),
-        h('div', { style: styles.section },
-          h('div', { style: styles.sectionHead },
-            h('span', { style: styles.sectionTitle }, '卡片图'),
-            h('span', { style: styles.hint }, '按依赖层级排列'),
-            count.review > 0 ? h('span', { style: styles.hint }, `${count.review} 张待确认`) : null,
+        h('div', { className: 'sg-section' },
+          h('div', { className: 'sg-section-head' },
+            h('span', { className: 'sg-section-title' }, '卡片图'),
+            h('span', { className: 'sg-hint' }, '按依赖层级排列'),
+            count.review > 0 ? h('span', { className: 'sg-hint' }, `${count.review} 张待确认`) : null,
           ),
           graphView(),
         ),
         settledSection(),
         cards.some(item => item.error !== undefined)
-          ? h('div', { style: styles.section },
-            h('div', { style: styles.sectionHead }, h('span', { style: styles.sectionTitle }, '读取异常的卡片')),
-            cards.filter(item => item.error !== undefined).map(item => h('div', { key: item.id, style: { ...styles.errorText, fontFamily: MONO } }, `${item.id}：${item.error}`)),
+          ? h('div', { className: 'sg-section' },
+            h('div', { className: 'sg-section-head' }, h('span', { className: 'sg-section-title' }, '读取异常的卡片')),
+            cards.filter(item => item.error !== undefined).map(item => h('div', { key: item.id, className: 'sg-error-text sg-mono' }, `${item.id}：${item.error}`)),
           )
           : null,
-        noteList === null ? null : h('div', { style: styles.section },
-          h('div', { style: styles.sectionHead },
-            h('span', { style: styles.sectionTitle }, `Notes · ${count.notes}`),
-            h('span', { style: styles.hint }, '点击打开正文'),
+        noteList === null ? null : h('div', { className: 'sg-section' },
+          h('div', { className: 'sg-section-head' },
+            h('span', { className: 'sg-section-title' }, `Notes · ${count.notes}`),
+            h('span', { className: 'sg-hint' }, '点击打开正文'),
           ),
           noteList,
         ),
@@ -1227,11 +989,11 @@ function ScopeBoard(props) {
     ]
   }
   function collapsedBar() {
-    return h('div', { style: styles.scopeBar },
+    return h('div', { className: 'sg-scope-bar' },
       liveScopes.map(scope => h('button', {
         key: scope.id,
         type: 'button',
-        style: { ...styles.scopeChip, ...(scope.id === current?.id ? styles.scopeChipActive : null) },
+        className: cx('sg-scope-chip', scope.id === current?.id && 'is-active'),
         onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
       },
       statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
@@ -1239,78 +1001,82 @@ function ScopeBoard(props) {
       )),
       archivedScopes.length === 0 ? null : h('button', {
         type: 'button',
-        style: styles.scopeChip,
+        className: 'sg-scope-chip',
         onClick: () => { if (archivedScopes[0] !== undefined) { setSelectedScopeId(archivedScopes[0].id); setSelectedCardId(''); setView('board') } },
       }, `已归档 ${archivedScopes.length}`),
-      h('button', { type: 'button', style: styles.scopeChip, onClick: startNewScope }, '＋ 新建 scope'),
-      h('span', { style: styles.spacer }),
-      h('button', { type: 'button', style: styles.iconButton, title: '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
-      h('button', { type: 'button', style: styles.iconButton, title: 'scope_doctor（全量）', onClick: () => runDoctor('all') }, ICONS.doctor(13)),
+      h('button', { type: 'button', className: 'sg-scope-chip', onClick: startNewScope }, '＋ 新建 scope'),
+      h('span', { className: 'sg-spacer' }),
+      h('button', { type: 'button', className: 'sg-icon-button', title: '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+      h('button', { type: 'button', className: 'sg-icon-button', title: 'scope_doctor（全量）', onClick: () => runDoctor('all') }, ICONS.doctor(13)),
     )
   }
 
   function railView() {
     const globalDoctor = doctorReports.all ?? null
-    return h('div', { style: styles.rail },
-      h('div', { style: styles.railHeader },
-        h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.folder(15)),
-        h('span', { style: styles.railTitle }, 'Scope Graph'),
-        h('span', { style: styles.spacer }),
-        h('button', { type: 'button', style: styles.railIconButton, title: '选择数据目录', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+    const doctorErrors = globalDoctor !== null && (globalDoctor.errors ?? []).length > 0
+    return h('div', { className: 'sg-rail' },
+      h('div', { className: 'sg-rail-header' },
+        h('span', { className: 'sg-muted' }, ICONS.folder(15)),
+        h('span', { className: 'sg-rail-title' }, 'Scope Graph'),
+        h('span', { className: 'sg-spacer' }),
+        h('button', { type: 'button', className: 'sg-rail-icon-button', title: '选择数据目录', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
       ),
-      h('button', { type: 'button', style: styles.rootChip, onClick: chooseRoot, title: data.root ?? '选择数据目录' },
-        h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ICONS.folder(12)),
-        h('span', { style: styles.rootPath }, data.root ?? '未配置'),
-        h('span', { style: { width: 5, height: 5, borderRadius: 3, background: 'var(--dsw-alias-state-success-primary)' } }),
+      h('button', { type: 'button', className: 'sg-root-chip', onClick: chooseRoot, title: data.root ?? '选择数据目录' },
+        h('span', { className: 'sg-muted-2' }, ICONS.folder(12)),
+        h('span', { className: 'sg-root-path' }, data.root ?? '未配置'),
+        h('span', { className: 'sg-tiny-dot sg-tiny-dot-success' }),
       ),
-      data.root === undefined ? null : h('div', { style: styles.groupLabel }, '活跃'),
-      h('div', { style: styles.railList },
+      data.root === undefined ? null : h('div', { className: 'sg-group-label' }, '活跃'),
+      h('div', { className: 'sg-rail-list' },
         liveScopes.map(scope => h('button', {
           key: scope.id,
           type: 'button',
-          style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
+          className: cx('sg-scope-item', scope.id === current?.id && 'is-active'),
           onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
         },
-        h('div', { style: styles.scopeItemRow },
+        h('div', { className: 'sg-scope-item-row' },
           statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
-          h('span', { style: styles.scopeItemName }, scope.title || scope.id),
+          h('span', { className: 'sg-scope-item-name' }, scope.title || scope.id),
         ),
-        h('span', { style: styles.scopeItemMeta },
+        h('span', { className: 'sg-scope-item-meta' },
           `${SCOPE_LABELS[scope.state] || scope.state} · ${countCards(scope).cards} 卡 · ${countCards(scope).todo} 待办`),
         )),
       ),
-      archivedScopes.length === 0 ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-        h('div', { style: styles.groupLabel }, '已归档'),
+      archivedScopes.length === 0 ? null : h('div', { className: 'sg-stack-2' },
+        h('div', { className: 'sg-group-label' }, '已归档'),
         archivedScopes.map(scope => h('button', {
           key: scope.id,
           type: 'button',
-          style: { ...styles.scopeItem, ...(scope.id === current?.id ? styles.scopeItemActive : null) },
+          className: cx('sg-scope-item', scope.id === current?.id && 'is-active'),
           onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
           title: scope.error !== undefined ? scope.error : (scope.title || scope.id),
         },
-        h('div', { style: styles.scopeItemRow },
+        h('div', { className: 'sg-scope-item-row' },
           statusDot(scope.error !== undefined ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)', 6),
-          h('span', { style: { ...styles.scopeItemName, ...styles.scopeItemNameIdle } }, scope.title || scope.id),
+          h('span', { className: 'sg-scope-item-name sg-scope-item-name-idle' }, scope.title || scope.id),
         ),
         )),
       ),
-      h('div', { style: styles.spacer }),
+      h('div', { className: 'sg-spacer' }),
       h('button', {
         type: 'button',
-        style: { ...styles.doctorCard, ...(globalDoctor !== null && (globalDoctor.errors ?? []).length > 0 ? styles.doctorCardError : null) },
+        className: cx('sg-doctor-card', doctorErrors && 'has-errors'),
         onClick: () => runDoctor('all'),
       },
-      h('span', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: globalDoctor !== null && (globalDoctor.errors ?? []).length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' } },
+      h('span', {
+        className: 'sg-doctor-sub',
+        style: { color: doctorErrors ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' },
+      },
         ICONS.doctor(12),
         globalDoctor === null
           ? 'scope_doctor'
           : `${(globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length} 项问题`,
       ),
-      h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } },
+      h('span', { className: 'sg-hint' },
         globalDoctor === null ? '运行全量校验' : '查看文件路径'),
       ),
-      h('div', { style: styles.railFooter },
-        h('button', { type: 'button', style: styles.newScopeButton, onClick: startNewScope },
+      h('div', { className: 'sg-rail-footer' },
+        h('button', { type: 'button', className: 'sg-new-scope-button', onClick: startNewScope },
           ICONS.plus(12),
           h('span', null, '新建 scope'),
         ),
@@ -1319,25 +1085,25 @@ function ScopeBoard(props) {
   }
 
   function rootDialog() {
-    return h('div', { style: styles.overlay },
-      h('div', { style: styles.dialog },
-        h('div', { style: styles.dialogTitle },
-          h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.doctor(14)),
-          h('span', { style: styles.dialogTitleText }, 'Scope Graph · 设置 root'),
-          h('button', { type: 'button', style: { ...styles.iconButton, border: 0 }, 'aria-label': '关闭', onClick: () => setRootDismissed(true) }, ICONS.close(12)),
+    return h('div', { className: 'sg-overlay' },
+      h('div', { className: 'sg-dialog' },
+        h('div', { className: 'sg-dialog-title' },
+          h('span', { className: 'sg-muted' }, ICONS.doctor(14)),
+          h('span', { className: 'sg-dialog-title-text' }, 'Scope Graph · 设置 root'),
+          h('button', { type: 'button', className: 'sg-icon-button sg-icon-button-bare', 'aria-label': '关闭', onClick: () => setRootDismissed(true) }, ICONS.close(12)),
         ),
-        h('div', { style: { fontSize: 15, fontWeight: 600 } }, '还没有选择数据目录'),
-        h('div', { style: styles.dialogText }, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, minWidth: 0 } },
-          h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, ICONS.folder(12)),
-          h('span', { style: { flex: '1 1 auto', fontSize: 11, color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, '未选择目录'),
-          h('button', { type: 'button', style: { ...styles.crumbButton, color: ACCENT, flex: '0 0 auto' }, onClick: chooseRoot }, '浏览…'),
+        h('div', { className: 'sg-dialog-big-title' }, '还没有选择数据目录'),
+        h('div', { className: 'sg-dialog-text' }, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
+        h('div', { className: 'sg-root-path-box' },
+          h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.folder(12)),
+          h('span', { className: 'sg-root-path-text' }, '未选择目录'),
+          h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-accent sg-no-shrink', onClick: chooseRoot }, '浏览…'),
         ),
-        h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '纯本地，不联网'),
-        actionError ? h('div', { style: styles.errorText }, actionError) : null,
-        h('div', { style: styles.dialogActions },
-          h('button', { type: 'button', style: styles.button, onClick: () => setRootDismissed(true) }, '取消'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: chooseRoot }, '选择目录'),
+        h('div', { className: 'sg-hint' }, '纯本地，不联网'),
+        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
+        h('div', { className: 'sg-dialog-actions' },
+          h('button', { type: 'button', className: 'sg-button', onClick: () => setRootDismissed(true) }, '取消'),
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: chooseRoot }, '选择目录'),
         ),
       ),
     )
@@ -1345,37 +1111,37 @@ function ScopeBoard(props) {
 
   function rootState() {
     if (data.loading) {
-      return h('div', { style: styles.body },
-        h('div', { style: { ...styles.skeleton, width: '40%' } }),
-        h('div', { style: { ...styles.skeleton, width: '70%' } }),
-        h('div', { style: { ...styles.skeleton, width: '55%' } }),
+      return h('div', { className: 'sg-body' },
+        h('div', { className: 'sg-skeleton', style: { width: '40%' } }),
+        h('div', { className: 'sg-skeleton', style: { width: '70%' } }),
+        h('div', { className: 'sg-skeleton', style: { width: '55%' } }),
       )
     }
     if (data.ok === false && data.code === 'root-missing') {
-      return h('div', { style: styles.body },
-        h('div', { style: styles.emptyBox },
-          h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, '还没有选择数据目录'),
+      return h('div', { className: 'sg-body' },
+        h('div', { className: 'sg-empty-box' },
+          h('div', { className: 'sg-empty-title' }, '还没有选择数据目录'),
           h('div', null, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: chooseRoot }, '选择数据目录'),
-          actionError ? h('div', { style: styles.errorText }, actionError) : null,
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: chooseRoot }, '选择数据目录'),
+          actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
         ),
       )
     }
     if (data.ok === false) {
-      return h('div', { style: styles.body },
-        h('div', { style: styles.emptyBox },
-          h('div', { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-state-error-primary)' } }, '读取失败'),
+      return h('div', { className: 'sg-body' },
+        h('div', { className: 'sg-empty-box' },
+          h('div', { className: 'sg-error-title' }, '读取失败'),
           h('div', null, data.message || '未知错误'),
-          h('button', { type: 'button', style: styles.button, onClick: () => setReloadKey(value => value + 1) }, '重试'),
+          h('button', { type: 'button', className: 'sg-button', onClick: () => setReloadKey(value => value + 1) }, '重试'),
         ),
       )
     }
     if (scopes.length === 0) {
-      return h('div', { style: styles.body },
-        h('div', { style: styles.emptyBox },
-          h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, 'root 目录里还没有 scope'),
+      return h('div', { className: 'sg-body' },
+        h('div', { className: 'sg-empty-box' },
+          h('div', { className: 'sg-empty-title' }, 'root 目录里还没有 scope'),
           h('div', null, 'scope 是一组卡片与 notes 的集合，会跨会话保留。'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: startNewScope }, '新建 scope'),
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: startNewScope }, '新建 scope'),
         ),
       )
     }
@@ -1385,92 +1151,92 @@ function ScopeBoard(props) {
   function renderDialog() {
     if (dialog === null) return null
     const close = () => { if (dialog.kind !== 'confirm') setDraft({}); setDialog(null) }
-    const titleRow = (text, caption) => h('div', { style: styles.dialogTitle },
-      h('span', { style: styles.dialogTitleText }, text),
-      caption ? h('span', { style: styles.hint }, caption) : null,
-      h('button', { type: 'button', style: { ...styles.iconButton, border: 0 }, 'aria-label': '关闭', onClick: close }, ICONS.close(12)),
+    const titleRow = (text, caption) => h('div', { className: 'sg-dialog-title' },
+      h('span', { className: 'sg-dialog-title-text' }, text),
+      caption ? h('span', { className: 'sg-hint' }, caption) : null,
+      h('button', { type: 'button', className: 'sg-icon-button sg-icon-button-bare', 'aria-label': '关闭', onClick: close }, ICONS.close(12)),
     )
     let content = null
     if (dialog.kind === 'confirm') {
-      content = h('div', { style: styles.dialog },
-        h('div', { style: styles.dialogTitle }, h('span', { style: styles.dialogTitleText }, dialog.title)),
-        h('div', { style: styles.dialogText }, dialog.message),
-        h('div', { style: styles.dialogActions },
-          h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
+      content = h('div', { className: 'sg-dialog' },
+        h('div', { className: 'sg-dialog-title' }, h('span', { className: 'sg-dialog-title-text' }, dialog.title)),
+        h('div', { className: 'sg-dialog-text' }, dialog.message),
+        h('div', { className: 'sg-dialog-actions' },
+          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
           h('button', {
             type: 'button',
-            style: { ...styles.button, ...(dialog.danger ? styles.buttonDanger : styles.buttonPrimary) },
+            className: cx('sg-button', dialog.danger ? 'is-danger' : 'is-primary'),
             disabled: busy,
             onClick: async () => { const run = dialog.run; setDialog(null); await run() },
           }, dialog.confirmLabel),
         ),
       )
     } else if (dialog.kind === 'newScope') {
-      content = h('div', { style: styles.dialog },
+      content = h('div', { className: 'sg-dialog' },
         titleRow('新建 scope'),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, 'id'), h('input', { style: styles.input, placeholder: '如 auth-refactor', value: draft.scopeId ?? '', onChange: event => setDraft({ ...draft, scopeId: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '标题'), h('input', { style: styles.input, placeholder: '如 登录模块重构', value: draft.scopeTitle ?? '', onChange: event => setDraft({ ...draft, scopeTitle: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '目标（可选）'), h('input', { style: styles.input, value: draft.scopeGoal ?? '', onChange: event => setDraft({ ...draft, scopeGoal: event.target.value }) })),
-        actionError ? h('div', { style: styles.errorText }, actionError) : null,
-        h('div', { style: styles.dialogActions },
-          h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNewScope }, '创建'),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, 'id'), h('input', { className: 'sg-input', placeholder: '如 auth-refactor', value: draft.scopeId ?? '', onChange: event => setDraft({ ...draft, scopeId: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '标题'), h('input', { className: 'sg-input', placeholder: '如 登录模块重构', value: draft.scopeTitle ?? '', onChange: event => setDraft({ ...draft, scopeTitle: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '目标（可选）'), h('input', { className: 'sg-input', value: draft.scopeGoal ?? '', onChange: event => setDraft({ ...draft, scopeGoal: event.target.value }) })),
+        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
+        h('div', { className: 'sg-dialog-actions' },
+          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNewScope }, '创建'),
         ),
       )
     } else if (dialog.kind === 'newCard') {
-      content = h('div', { style: styles.dialog },
+      content = h('div', { className: 'sg-dialog' },
         titleRow('新建卡片', current.title || current.id),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, 'id'), h('input', { style: styles.input, placeholder: '如 refresh-extract', value: draft.cardId ?? '', onChange: event => setDraft({ ...draft, cardId: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '标题'), h('input', { style: styles.input, value: draft.cardTitle ?? '', onChange: event => setDraft({ ...draft, cardTitle: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '目标（可选）'), h('input', { style: styles.input, value: draft.cardGoal ?? '', onChange: event => setDraft({ ...draft, cardGoal: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '依赖卡 id（逗号分隔）'), h('input', { style: styles.input, value: draft.cardDeps ?? '', onChange: event => setDraft({ ...draft, cardDeps: event.target.value }) })),
-        actionError ? h('div', { style: styles.errorText }, actionError) : null,
-        h('div', { style: styles.dialogActions },
-          h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNewCard }, '创建'),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, 'id'), h('input', { className: 'sg-input', placeholder: '如 refresh-extract', value: draft.cardId ?? '', onChange: event => setDraft({ ...draft, cardId: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '标题'), h('input', { className: 'sg-input', value: draft.cardTitle ?? '', onChange: event => setDraft({ ...draft, cardTitle: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '目标（可选）'), h('input', { className: 'sg-input', value: draft.cardGoal ?? '', onChange: event => setDraft({ ...draft, cardGoal: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '依赖卡 id（逗号分隔）'), h('input', { className: 'sg-input', value: draft.cardDeps ?? '', onChange: event => setDraft({ ...draft, cardDeps: event.target.value }) })),
+        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
+        h('div', { className: 'sg-dialog-actions' },
+          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNewCard }, '创建'),
         ),
       )
     } else if (dialog.kind === 'note') {
       const owner = view === 'detail' && card !== undefined ? `卡片 ${card.id}` : `scope ${current?.id ?? ''}`
-      content = h('div', { style: styles.dialog },
+      content = h('div', { className: 'sg-dialog' },
         titleRow('写 note', owner),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '文件名（.md）'), h('input', { style: styles.input, placeholder: '如 decision.md', value: draft.noteFile ?? '', onChange: event => setDraft({ ...draft, noteFile: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '一句话索引（可选）'), h('input', { style: styles.input, value: draft.noteSummary ?? '', onChange: event => setDraft({ ...draft, noteSummary: event.target.value }) })),
-        h('div', { style: styles.field }, h('span', { style: styles.fieldLabel }, '正文（Markdown）'), h('textarea', { style: styles.textarea, value: draft.noteContent ?? '', onChange: event => setDraft({ ...draft, noteContent: event.target.value }) })),
-        actionError ? h('div', { style: styles.errorText }, actionError) : null,
-        h('div', { style: styles.dialogActions },
-          h('button', { type: 'button', style: styles.button, onClick: close }, '取消'),
-          h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: busy, onClick: submitNote }, '保存'),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '文件名（.md）'), h('input', { className: 'sg-input', placeholder: '如 decision.md', value: draft.noteFile ?? '', onChange: event => setDraft({ ...draft, noteFile: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '一句话索引（可选）'), h('input', { className: 'sg-input', value: draft.noteSummary ?? '', onChange: event => setDraft({ ...draft, noteSummary: event.target.value }) })),
+        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '正文（Markdown）'), h('textarea', { className: 'sg-textarea', value: draft.noteContent ?? '', onChange: event => setDraft({ ...draft, noteContent: event.target.value }) })),
+        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
+        h('div', { className: 'sg-dialog-actions' },
+          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
+          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNote }, '保存'),
         ),
       )
     }
     return h('div', {
-      style: styles.overlay,
+      className: 'sg-overlay',
       onMouseDown: event => { if (event.target === event.currentTarget) close() },
     }, content)
   }
 
   const missing = rootState()
   if (missing !== null) {
-    return h('div', { ref: rootRef, style: styles.root },
-      h('div', { style: { ...styles.rail } },
-        h('div', { style: styles.railHeader },
-          h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, ICONS.folder(15)),
-          h('span', { style: styles.railTitle }, 'Scope Graph'),
-          h('span', { style: styles.spacer }),
-          h('button', { type: 'button', style: styles.railIconButton, 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
+    return h('div', { ref: rootRef, className: 'sg-root' },
+      h('div', { className: 'sg-rail' },
+        h('div', { className: 'sg-rail-header' },
+          h('span', { className: 'sg-muted' }, ICONS.folder(15)),
+          h('span', { className: 'sg-rail-title' }, 'Scope Graph'),
+          h('span', { className: 'sg-spacer' }),
+          h('button', { type: 'button', className: 'sg-rail-icon-button', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
         ),
       ),
-      h('div', { style: styles.main }, missing),
+      h('div', { className: 'sg-main' }, missing),
       dialog === null ? null : renderDialog(),
       data.ok === false && data.code === 'root-missing' && rootDismissed !== true ? rootDialog() : null,
     )
   }
 
   const body = view === 'detail' && card !== undefined ? detailView(card) : boardView()
-  return h('div', { ref: rootRef, style: styles.root },
+  return h('div', { ref: rootRef, className: 'sg-root' },
     collapsed || data.loading ? null : railView(),
-    h('div', { style: styles.main },
+    h('div', { className: 'sg-main' },
       collapsed ? collapsedBar() : null,
       ...body,
     ),
@@ -1479,18 +1245,31 @@ function ScopeBoard(props) {
 }
 
 
+/** 注入插件样式表；重复激活时复用同一个 <style>，卸载时移除。 */
+function injectStyles() {
+  if (typeof document === 'undefined') return () => {}
+  if (document.getElementById(STYLE_ID) !== null) return () => {}
+  const element = document.createElement('style')
+  element.id = STYLE_ID
+  element.dataset.scopeGraph = ''
+  element.textContent = appCss
+  document.head.append(element)
+  return () => element.remove()
+}
+
 export const inject = ['slots']
 
 export function apply(ctx) {
-    ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-      name: 'sidebar.panellist',
-      id: PANEL_ID,
-      order: SIDEBAR_ORDER,
-      label: () => PANEL_TITLE,
-    }, PanelIcon)), 'dsh-scope-graph: 侧栏条目')
-    ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
-      name: 'main',
-      key: PANEL_ID,
-      inject: () => ({ ctx }),
-    }, ScopeBoard)), 'dsh-scope-graph: 主面板')
+  ctx.effect(() => injectStyles(), 'dsh-scope-graph: styles')
+  ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist',
+    id: PANEL_ID,
+    order: SIDEBAR_ORDER,
+    label: () => PANEL_TITLE,
+  }, PanelIcon)), 'dsh-scope-graph: 侧栏条目')
+  ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: PANEL_ID,
+    inject: () => ({ ctx }),
+  }, ScopeBoard)), 'dsh-scope-graph: 主面板')
 }
