@@ -476,6 +476,7 @@ window.__ModuleLoader__.load({
       const [doctorReports, setDoctorReports] = useState({})
       const [doctorView, setDoctorView] = useState('')
       const [dialog, setDialog] = useState(null)
+      const [expandedDepId, setExpandedDepId] = useState('')
       const [draft, setDraft] = useState({})
       const [width, setWidth] = useState(0)
       const [dark, setDark] = useState(false)
@@ -608,7 +609,8 @@ window.__ModuleLoader__.load({
       }
 
       async function chooseRoot() {
-        const pick = ctx?.uiWorkspace?.pickDirectory
+        const workspace = typeof ctx?.get === 'function' ? ctx.get('uiWorkspace') : undefined
+        const pick = workspace?.pickDirectory
         if (typeof pick !== 'function') {
           setActionError('当前环境没有目录选择器')
           return
@@ -675,6 +677,7 @@ window.__ModuleLoader__.load({
       function openCard(id) {
         savedScrollTop.current = boardBodyRef.current?.scrollTop ?? 0
         setSelectedCardId(id)
+        setExpandedDepId('')
         setView('detail')
       }
 
@@ -1013,7 +1016,6 @@ window.__ModuleLoader__.load({
             metaText(`${counts.notes} 条 note`),
             h('span', { style: styles.spacer }),
             h('button', { type: 'button', style: styles.button, onClick: startNote }, '写 note'),
-            h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: () => startNewCard() }, '新建卡片'),
           ),
         )
       }
@@ -1035,13 +1037,34 @@ window.__ModuleLoader__.load({
         const dropReason = cardItem.state === 'dropped'
           ? '卡片已 dropped'
           : `仍有 ${blockedDownstream.length} 张下游未完成，不能丢弃`
-        const depLine = (item, direction) => h('div', { key: `${direction}-${item.id}`, style: styles.depRow },
-          statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-          h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
-            h('span', { style: { fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
-          h('span', { style: styles.depId }, item.id),
-          h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
-        )
+        const depRow = (item) => {
+          const expanded = expandedDepId === item.id
+          return h('div', { key: item.id, style: { display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
+            h('button', {
+              type: 'button',
+              style: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 0', border: 0, background: 'transparent', cursor: 'pointer', color: 'inherit', textAlign: 'left' },
+              onClick: () => setExpandedDepId(expanded ? '' : item.id),
+              'aria-expanded': expanded,
+            },
+              statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
+              h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
+                h('span', { style: { fontSize: 13, color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
+              h('span', { style: styles.depId }, item.id),
+              h('span', { style: styles.hint }, CARD_LABELS[item.state] || item.state),
+              h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', flex: '0 0 auto' } }, expanded ? ICONS.chevronDown(10) : ICONS.chevronRight(10)),
+            ),
+            expanded ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 0 10px 17px' } },
+              h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' } }, '目标'),
+              h('div', { style: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' } }, item.goal || '未填写'),
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                h('span', { style: styles.hint }, `验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`),
+                h('span', { style: styles.spacer }),
+                h('button', { type: 'button', style: { ...styles.crumbButton, color: ACCENT, display: 'inline-flex', alignItems: 'center', gap: 3 }, onClick: () => openCard(item.id) },
+                  '打开详情', ICONS.chevronRight(10)),
+              ),
+            ) : null,
+          )
+        }
         return [
           h('div', { key: 'top', style: styles.detailTop },
             h('div', { style: styles.breadcrumb },
@@ -1060,11 +1083,11 @@ window.__ModuleLoader__.load({
               ),
               h('span', { style: styles.spacer }),
               scopeActionButton({
-                label: '开始',
-                title: busy === true ? '操作进行中' : (canStart ? '把卡片状态设为 doing' : startReason),
+                label: cardItem.state === 'dropped' ? '恢复' : '开始',
+                title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
                 icon: ICONS.play,
-                disabled: busy || !canStart,
-                onClick: () => updateCardState('doing'),
+                disabled: busy || (cardItem.state !== 'dropped' && !canStart),
+                onClick: () => updateCardState(cardItem.state === 'dropped' ? 'todo' : 'doing'),
               }),
               scopeActionButton({
                 label: cardItem.state === 'review' ? '确认完成' : '标记完成',
@@ -1104,10 +1127,16 @@ window.__ModuleLoader__.load({
             ),
             h('div', { style: styles.detailSection },
               h('div', { style: styles.detailLabel }, '依赖关系'),
-              h('div', { style: styles.hint }, '上游'),
-              upstream.length === 0 ? h('div', { style: styles.hint }, '无上游') : upstream.map(item => depLine(item, 'up')),
-              h('div', { style: { ...styles.hint, marginTop: 4 } }, '下游'),
-              downstream.length === 0 ? h('div', { style: styles.hint }, '无下游') : downstream.map(item => depLine(item, 'down')),
+              h('div', { style: { display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' } },
+                h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
+                  h('div', { style: styles.hint }, `上游 · ${upstream.length}`),
+                  upstream.length === 0 ? h('div', { style: styles.hint }, '无上游') : upstream.map(depRow),
+                ),
+                h('div', { style: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
+                  h('div', { style: styles.hint }, `下游 · ${downstream.length}`),
+                  downstream.length === 0 ? h('div', { style: styles.hint }, '无下游') : downstream.map(depRow),
+                ),
+              ),
             ),
             h('div', { style: styles.detailSection },
               h('div', { style: styles.sectionHead },
