@@ -251,9 +251,9 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 
 - 左侧栏条目位于「插件」与「自动化任务」之间，标题固定为 `dsh-scope-graph`；点击条目把主区切换到 scope 面板。条目与主面板使用同一个 id。
 - 面板占满主区，读取 root 下的全部 scope，不绑定单个会话；没有打开会话时也能用。
-- 插件声明注入 `slots`，不注册 better-sidebar 标签页。未安装 better-sidebar 时左侧栏条目与面板照常工作。
+- 插件声明注入 `slots`，不注册 better-sidebar 标签页，也不调用它的服务。
 - 面板包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，只放 `todo`、`doing`、`review`，`done` 与 `dropped` 收进“已完结”折叠区）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
-- 点击带文件的 note 时，通过 `ctx.get('betterSidebar')` 的 `openFile` 打开对应文件；better-sidebar 缺失时提示「当前环境无法打开文件」，其余功能不受影响。
+- 点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件；服务端只允许打开 root 内的普通文件，越界或不存在时报错且不启动应用。
 - scope 的「新建卡片」入口只出现在卡片图（空态与「新建下游卡片」占位块）；scope 头部元信息行只保留「写 note」。
 - `review` 状态的卡片在详情标题行显示「确认完成」按钮（打勾图标），点击后置为 `done`；scope 头部显示待确认卡片数量。
 - 卡片详情的依赖关系左右分栏（左上游、右下游，窄宽折行）；点击上游/下游行就地展开目标与摘要，并提供「打开详情」入口，不直接跳转。
@@ -294,7 +294,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 ## 运行环境与兼容
 
 - DSH 0.2.2-rc.1 及以上的 web 与 desktop profile。
-- `slots` 是必需的客户端服务；better-sidebar 为可选依赖，只用于打开 note 文件，缺失时不影响左侧栏条目与面板。
+- `slots` 是必需的客户端服务；插件不依赖 better-sidebar。
 - 纯本地运行，不联网，不存凭据。
 - 运行时依赖仅 `yaml` 解析库；插件以普通 JavaScript 交付，无构建步骤。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
@@ -308,7 +308,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；不存在 inbox。
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. scope 在全部卡片处于 `done` 或 `dropped`、状态为 `done` 或 `abandoned` 后才能归档；归档只改目录位置，不改 `state`；卡片没有归档状态。
-6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；安装 better-sidebar 时点击带文件的 note 打开对应文件。
+6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件，root 之外的文件被拒绝。
 7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
 9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。

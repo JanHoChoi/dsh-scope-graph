@@ -672,29 +672,34 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function openSidebarFile(path, title) {
-        const sidebar = typeof ctx?.get === 'function' ? ctx.get('betterSidebar') : undefined
-        if (typeof path !== 'string' || typeof sidebar?.openFile !== 'function') {
-          setActionError('当前环境无法打开文件')
-          return
+      async function openFile(path) {
+        try {
+          const response = await fetch('/scope-graph/api/open', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ path }),
+          })
+          const body = await response.json()
+          if (body.ok === false) setActionError(body.message || '打开文件失败')
+        } catch (openError) {
+          setActionError(String(openError?.message ?? openError))
         }
-        sidebar.openFile(undefined, path, title)
       }
 
       function openNote(notesDir, file) {
         if (typeof notesDir !== 'string' || typeof file !== 'string') {
-          setActionError('当前环境无法打开文件')
+          setActionError('无法定位 note 文件')
           return
         }
-        openSidebarFile(`${notesDir}/${file}`, file)
+        openFile(`${notesDir}/${file}`)
       }
 
       function openRawFile(file) {
         if (typeof file !== 'string') {
-          setActionError('当前环境无法打开文件')
+          setActionError('无法定位文件')
           return
         }
-        openSidebarFile(file, file.split(/[\\/]/).pop() || file)
+        openFile(file)
       }
 
       function openCard(id) {

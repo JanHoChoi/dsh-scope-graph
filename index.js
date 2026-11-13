@@ -3,6 +3,7 @@ import { watch } from 'node:fs'
 import { resolve } from 'node:path'
 import { createTools } from './lib/tools.js'
 import { runAction } from './lib/actions.js'
+import { openWithDefaultApp } from './lib/open.js'
 import { ScopeGraphError, doctor, readState, rootOf } from './lib/store.js'
 
 export const inject = ['tools', 'systemPrompt']
@@ -147,6 +148,28 @@ export function apply(ctx, config = {}) {
           try {
             const body = await readBody(req)
             json(res, 200, { ok: true, ...(await runAction(root, body)) })
+          } catch (error) {
+            failure(res, error)
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: '/scope-graph/api/open',
+        async handler(req, res) {
+          if (req.method !== 'POST') {
+            json(res, 405, { ok: false, code: 'method-not-allowed', message: '仅支持 POST' })
+            return
+          }
+          const root = state.getRoot()
+          if (root === undefined) {
+            json(res, 400, { ok: false, code: 'root-missing', message: '尚未配置 root 目录' })
+            return
+          }
+          try {
+            const body = await readBody(req)
+            await openWithDefaultApp(root, typeof body.path === 'string' ? body.path : '')
+            json(res, 200, { ok: true })
           } catch (error) {
             failure(res, error)
           }
