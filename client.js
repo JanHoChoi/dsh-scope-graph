@@ -1023,7 +1023,6 @@ window.__ModuleLoader__.load({
       function detailView(cardItem) {
         const upstream = cards.filter(item => item.error === undefined && (cardItem['depends-on'] ?? []).includes(item.id))
         const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id))
-        const others = cards.filter(item => item.error === undefined && item.id !== cardItem.id)
         const criteria = cardItem['done-criteria'] ?? []
         const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
         const openUpstream = upstream.filter(item => item.state !== 'done').length
@@ -1144,15 +1143,6 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', style: { ...styles.crumbButton, marginLeft: 'auto' }, onClick: startNote }, '+ 写 note'),
               ),
               noteRows(cardItem, current.notesDir) ?? h('div', { style: styles.hint }, '还没有 note。'),
-            ),
-            others.length === 0 ? null : h('div', { style: styles.detailSection },
-              h('div', { style: styles.detailLabel }, `同 scope 其他卡片 · ${others.length}`),
-              others.map(item => h('div', { key: item.id, style: styles.depRow },
-                statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-                h('button', { type: 'button', style: { ...styles.crumbButton, flex: '1 1 auto', minWidth: 0, textAlign: 'left', color: 'var(--dsw-alias-label-primary)' }, onClick: () => openCard(item.id) },
-                  h('span', { style: { fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' } }, item.title || item.id)),
-                h('span', { style: styles.depId }, item.id),
-              )),
             ),
           ),
           h('div', { key: 'action', style: styles.actionBar },
