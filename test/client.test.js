@@ -12,54 +12,65 @@ function loadClientModule() {
   })
 }
 
-test('registers the Scope tab on the better-sidebar service', async () => {
+async function applyPlugin() {
   const loaded = await loadClientModule()
-  assert.equal(loaded.id, 'dsh-scope-graph')
-
   const reactStub = {
     createElement: () => ({}),
     useEffect: () => {},
+    useRef: () => ({ current: null }),
     useState: () => [null, () => {}],
   }
   const plugin = loaded.factory(name => {
     if (name === 'react') return reactStub
     throw new Error(`unexpected module: ${name}`)
   })
-  assert.deepEqual(plugin.inject, [])
-
-  const tabs = []
-  const scoped = {
-    effect(fn) {
-      fn()
-      return () => {}
+  const registrations = []
+  const ctx = {
+    effect(run) {
+      return run()
     },
-    betterSidebar: {
-      registerTab(descriptor) {
-        tabs.push(descriptor)
+    slots: {
+      inject(name, register) {
+        assert.ok(typeof name === 'string')
+        return register()
+      },
+      register(options, component) {
+        registrations.push({ options, component })
         return () => {}
       },
     },
-  }
-  const ctx = {
-    inject(services, callback) {
-      assert.deepEqual(services, ['betterSidebar'])
-      callback(scoped)
+    get() {
+      return undefined
     },
   }
   plugin.apply(ctx)
+  return { plugin, registrations }
+}
 
-  assert.equal(tabs.length, 1)
-  assert.equal(tabs[0].id, 'scope-graph:board')
-  assert.equal(tabs[0].title, 'Scope')
-  assert.equal(tabs[0].single, true)
-  assert.equal(typeof tabs[0].component, 'function')
+test('注册原生侧栏条目与主区面板', async () => {
+  const { plugin, registrations } = await applyPlugin()
+  assert.equal(plugin.inject.length, 1)
+  assert.equal(plugin.inject[0], 'slots')
+  assert.equal(registrations.length, 2)
+
+  const entry = registrations.find(item => item.options.name === 'sidebar.panellist')
+  assert.ok(entry)
+  assert.equal(entry.options.id, 'scope-graph')
+  assert.equal(entry.options.order, 5)
+  assert.equal(entry.options.label(), 'dsh-scope-graph')
+  assert.equal(typeof entry.component, 'function')
+  assert.deepEqual(entry.component({ size: 16 }), {})
+
+  const panel = registrations.find(item => item.options.name === 'main')
+  assert.ok(panel)
+  assert.equal(panel.options.key, 'scope-graph')
+  assert.equal(typeof panel.options.inject, 'function')
+  assert.equal(typeof panel.component, 'function')
 })
 
-test('stays inactive when better-sidebar is unavailable', async () => {
-  const loaded = await loadClientModule()
-  const reactStub = { createElement: () => ({}), useEffect: () => {}, useState: () => [null, () => {}] }
-  const plugin = loaded.factory(name => (name === 'react' ? reactStub : (() => { throw new Error(name) })()))
-  plugin.apply({ inject(_services, callback) { callback({}) } })
+test('未安装 better-sidebar 时照常注册', async () => {
+  const { registrations } = await applyPlugin()
+  assert.deepEqual(registrations.map(item => item.options.name), ['sidebar.panellist', 'main'])
 })
 
 test('declares the web client manifest', async () => {

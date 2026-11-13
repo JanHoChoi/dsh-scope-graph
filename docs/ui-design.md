@@ -5,6 +5,7 @@
 ## 依据与约束
 
 - 目标稿：仓库根目录的 `design.pen`（提交 8786be2），三个 frame 分别是 Scope Board、Card Detail、Root Picker Dialog；设计稿只画了深色，本规范负责映射到宿主两套主题。
+- 主界面挂在 DSH 原生左侧栏条目（`sidebar.panellist`，order 5，标题 `dsh-scope-graph`）与主区键控面板（`main`）上；面板占满主区，插件不注册 better-sidebar 标签页。
 - 只使用宿主主题 token，不写死颜色，不引入自定义主题、CSS 文件或新依赖；所有样式仍写在 `client.js` 的内联样式里。
 - 图标是 vendored 的 lucide SVG path，来源、快照与许可见 [icons.md](icons.md)。
 - 宿主 token 取值以 DSH 仓库的 `packages/client/ui-theme/src/styles/design-platform.css`、`base.css`、`gradient-shadow-text.css` 为准；浅色定义在 `design-platform.css` 167–266 行，深色在 285–379 行。
@@ -88,6 +89,7 @@
 | 主区放下 3 列所需宽度 | 656（泳道 188 × 3 + 间距 28 × 2 + 内容内边距 36）；不足时卡片图横向滚动，不缩放、不压缩卡片 |
 
 - 响应式：容器宽度 ≥ 880 时显示左栏（216）加主区；< 880 时左栏收起，scope 选择改成顶部横排条（每项显示状态点、名称与“N 卡 · M 待办”，可横向滚动），root 路径与 doctor 入口留在顶部工具条，主区占满宽度。宽度用 `ResizeObserver` 监听容器，浏览器内置 API，不引入依赖。
+- 面板高宽由宿主主区决定（高度占满，不做整页滚动），下方尺寸与断点按面板容器宽度生效；面板切走后组件卸载，重新进入时回到第一个活跃 scope。
 - 空态、加载、错误与 doctor banner 由 polish-states 定稿，但不得改变上面的尺寸与断点。
 
 按钮：高度 30（内边距 6px 12px），圆角 8，字号 12；主按钮 600 字重，次按钮 500。图标按钮 26 × 26（左栏内 22 × 22），图标 12。输入框内边距 6px 8px，字号 12，圆角 8，底 `bg-base`，边框 `border-l2`。
@@ -150,6 +152,7 @@
 
 ## 图标操作
 
+- 左侧栏条目图标由宿主渲染，使用 lucide `network`，尺寸随宿主（16 或 18），不额外加容器；条目文字即 `dsh-scope-graph`。
 - scope 标题栏常显一组 26px 图标按钮：恢复/暂停（双态）、标记完成、放弃 scope、归档 scope；已归档 scope 额外显示红色垃圾桶的删除按钮，非当前状态可用的按钮置灰。
 - 可用状态：恢复/暂停中，`active` 显示暂停、点击置 `paused`，`paused`、`done`、`abandoned` 显示恢复、点击置 `active`；标记完成仅 `active`、`paused`；放弃在 `active`、`paused`、`done`；归档在 `done`、`abandoned` 且全部卡片终态。不可用时按钮 40% 透明度、`cursor: not-allowed`，使用 `aria-disabled` 而非原生 `disabled`，保证 tooltip 可见。
 - tooltip 写行为或原因：可用时写“把 scope 状态设为 …”或“把 scope 目录移到 archived/”；不可用时写“当前状态为「…」，不能…”或“仍有 N 张卡片未完结”；已归档写“已归档 scope 不可修改状态”。

@@ -6,7 +6,7 @@
 
 dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设置中配置的 `root` 目录提供跨会话的 scope 与卡片管理。
 
-人通过 better-sidebar 的标签页浏览 scope、卡片与 notes，回忆“现在做到哪、下一步是什么”；agent 通过工具读写同一批 YAML 与 Markdown 文件。插件不保存会话副本，不注入 scope 内容，不使用 inbox 或 gate 之类的中间机制。
+人通过 DSH 左侧栏的插件条目打开主区面板，浏览 scope、卡片与 notes，回忆“现在做到哪、下一步是什么”；agent 通过工具读写同一批 YAML 与 Markdown 文件。插件不保存会话副本，不注入 scope 内容，不使用 inbox 或 gate 之类的中间机制。
 
 ## 非目标
 
@@ -232,22 +232,28 @@ notes 标准的核心：一条 note 只记一个当前事实；同一事实不�
 
 ## UI
 
-主界面是 better-sidebar 的一个标签页，通过 `ctx.betterSidebar.registerTab` 注册：
+主界面是 DSH 原生的左侧栏条目与主区面板，通过客户端服务 `slots` 的 `sidebar.panellist` 与 `main` 两个槽注册：
 
 ```ts
-ctx.effect(() => ctx.betterSidebar.registerTab({
-  id: 'scope-graph:board',
-  title: 'Scope',
-  description: 'Scope 与卡片图',
-  single: true,
-  component: (props) => <ScopeBoardView ctx={props.ctx} scope={props.scope} />,
-}))
+ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+  name: 'sidebar.panellist',
+  id: 'scope-graph',
+  order: 5,
+  label: () => 'dsh-scope-graph',
+}, PanelIcon)))
+
+ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+  name: 'main',
+  key: 'scope-graph',
+  inject: () => ({ ctx }),
+}, ScopeBoardView)))
 ```
 
-- 标签页是右侧栏的同级标签，位于会话旁边；每个会话保存自己的布局，但标签内容读取 root 下的全部 scope。
-- `betterSidebar` 声明为可选注入。未安装时不注册标签页，Host 工具照常工作；插件不得因此让宿主启动失败。
-- 标签页包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，只放 `todo`、`doing`、`review`，`done` 与 `dropped` 收进“已完结”折叠区）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
-- 点击带文件的 note 时，用 better-sidebar 的编辑器打开对应文件。
+- 左侧栏条目位于「插件」与「自动化任务」之间，标题固定为 `dsh-scope-graph`；点击条目把主区切换到 scope 面板。条目与主面板使用同一个 id。
+- 面板占满主区，读取 root 下的全部 scope，不绑定单个会话；没有打开会话时也能用。
+- 插件声明注入 `slots`，不注册 better-sidebar 标签页。未安装 better-sidebar 时左侧栏条目与面板照常工作。
+- 面板包含：scope 列表（活跃与归档）、单个 scope 的卡片视图（按依赖层级排列，只放 `todo`、`doing`、`review`，`done` 与 `dropped` 收进“已完结”折叠区）、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。
+- 点击带文件的 note 时，通过 `ctx.get('betterSidebar')` 的 `openFile` 打开对应文件；better-sidebar 缺失时提示「当前环境无法打开文件」，其余功能不受影响。
 - scope 的「新建卡片」入口只出现在卡片图（空态与「新建下游卡片」占位块）；scope 头部元信息行只保留「写 note」。
 - `review` 状态的卡片在详情标题行显示「确认完成」按钮（打勾图标），点击后置为 `done`；scope 头部显示待确认卡片数量。
 - 卡片详情的依赖关系左右分栏（左上游、右下游，窄宽折行）；点击上游/下游行就地展开目标与摘要，并提供「打开详情」入口，不直接跳转。
@@ -261,7 +267,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 - scope 的 `⋯` 菜单已移除；新建 scope 与选择数据目录只在左侧栏提供入口。
 - 已归档 scope 的删除入口使用垃圾桶图标并染危险色，保留二次确认；删除后该 scope 的卡片与 notes 一并移除。
 - 左下角 doctor 校验整个 root；scope 标题栏的 doctor 只校验当前 scope，两份报告分别保留，标题区分「全部」与「当前 scope」。
-- v1 不注册插件自己的左侧栏入口，不做拖拽排版、甘特图与复杂筛选。
+- v1 只注册一个左侧栏条目与一个主区面板，不注册更多入口；不做拖拽排版、甘特图与复杂筛选。
 
 ## 校验
 
@@ -287,8 +293,8 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 
 ## 运行环境与兼容
 
-- DSH 0.2.2-rc.1 及以上的 desktop profile。
-- better-sidebar 为可选依赖；注册前检测 `registerTab` 是否存在，不硬编码版本。
+- DSH 0.2.2-rc.1 及以上的 web 与 desktop profile。
+- `slots` 是必需的客户端服务；better-sidebar 为可选依赖，只用于打开 note 文件，缺失时不影响左侧栏条目与面板。
 - 纯本地运行，不联网，不存凭据。
 - 运行时依赖仅 `yaml` 解析库；插件以普通 JavaScript 交付，无构建步骤。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
@@ -302,7 +308,7 @@ ctx.effect(() => ctx.betterSidebar.registerTab({
 3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；不存在 inbox。
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. scope 在全部卡片处于 `done` 或 `dropped`、状态为 `done` 或 `abandoned` 后才能归档；归档只改目录位置，不改 `state`；卡片没有归档状态。
-6. better-sidebar 标签页显示 scope 与卡片；点击 note 打开对应文件；未安装 better-sidebar 时工具仍可用，宿主正常启动。
+6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；安装 better-sidebar 时点击带文件的 note 打开对应文件。
 7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
 9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。

@@ -36,6 +36,9 @@ window.__ModuleLoader__.load({
     const RAIL_WIDTH = 216
     const DUAL_PANE_MIN = 880
     const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
+    const PANEL_ID = 'scope-graph'
+    const PANEL_TITLE = 'dsh-scope-graph'
+    const SIDEBAR_ORDER = 5
 
     const styles = {
       root: {
@@ -267,6 +270,13 @@ window.__ModuleLoader__.load({
       'chevron-left': ['m15 18-6-6 6-6'],
       'chevron-right': ['m9 18 6-6-6-6'],
       folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+      network: [
+        { type: 'rect', attrs: { x: '16', y: '16', width: '6', height: '6', rx: '1' } },
+        { type: 'rect', attrs: { x: '2', y: '16', width: '6', height: '6', rx: '1' } },
+        { type: 'rect', attrs: { x: '9', y: '2', width: '6', height: '6', rx: '1' } },
+        'M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3',
+        'M12 12V8',
+      ],
       pause: [
         { type: 'rect', attrs: { x: '14', y: '3', width: '5', height: '18', rx: '1' } },
         { type: 'rect', attrs: { x: '5', y: '3', width: '5', height: '18', rx: '1' } },
@@ -295,6 +305,7 @@ window.__ModuleLoader__.load({
       refresh: size => svgIcon(size, ICON_PATHS['refresh-cw']),
       doctor: size => svgIcon(size, ICON_PATHS['shield-check']),
       folder: size => svgIcon(size, ICON_PATHS.folder),
+      network: size => svgIcon(size, ICON_PATHS.network),
       close: size => svgIcon(size, ICON_PATHS.x),
       back: size => svgIcon(size, ICON_PATHS['chevron-left']),
       chevronRight: size => svgIcon(size, ICON_PATHS['chevron-right']),
@@ -463,6 +474,11 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** 左侧栏条目图标：宿主按面板列表的尺寸渲染。 */
+    function PanelIcon(props) {
+      return ICONS.network(props?.size ?? 18)
+    }
+
     function ScopeBoard(props) {
       const [data, setData] = useState({ loading: true })
       const [reloadKey, setReloadKey] = useState(0)
@@ -488,7 +504,6 @@ window.__ModuleLoader__.load({
       const savedScrollTop = useRef(0)
       const visible = props?.visible !== false
       const ctx = props?.ctx
-      const sessionScope = props?.scope
       const surface = surfaces(dark)
       const transition = reduceMotion ? 'none' : 'background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease'
 
@@ -657,21 +672,29 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function openNote(notesDir, file) {
-        if (typeof ctx?.betterSidebar?.openFile !== 'function' || typeof notesDir !== 'string') {
+      function openSidebarFile(path, title) {
+        const sidebar = typeof ctx?.get === 'function' ? ctx.get('betterSidebar') : undefined
+        if (typeof path !== 'string' || typeof sidebar?.openFile !== 'function') {
           setActionError('当前环境无法打开文件')
           return
         }
-        ctx.betterSidebar.openFile(sessionScope, `${notesDir}/${file}`, file)
+        sidebar.openFile(undefined, path, title)
+      }
+
+      function openNote(notesDir, file) {
+        if (typeof notesDir !== 'string' || typeof file !== 'string') {
+          setActionError('当前环境无法打开文件')
+          return
+        }
+        openSidebarFile(`${notesDir}/${file}`, file)
       }
 
       function openRawFile(file) {
-        if (typeof ctx?.betterSidebar?.openFile !== 'function' || typeof file !== 'string') {
+        if (typeof file !== 'string') {
           setActionError('当前环境无法打开文件')
           return
         }
-        const name = file.split(/[\\/]/).pop() || file
-        ctx.betterSidebar.openFile(sessionScope, file, name)
+        openSidebarFile(file, file.split(/[\\/]/).pop() || file)
       }
 
       function openCard(id) {
@@ -1451,35 +1474,20 @@ window.__ModuleLoader__.load({
       )
     }
 
-    const icon = size => h('svg', {
-      width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': true,
-    },
-    h('g', { stroke: 'currentColor', strokeWidth: 3, fill: 'none' },
-      h('path', { d: 'M18 20 L32 32 L18 44' }),
-      h('path', { d: 'M32 32 L48 32' }),
-    ),
-    h('g', { fill: 'currentColor' },
-      h('circle', { cx: 18, cy: 20, r: 5 }),
-      h('circle', { cx: 18, cy: 44, r: 5 }),
-      h('circle', { cx: 32, cy: 32, r: 5 }),
-      h('circle', { cx: 48, cy: 32, r: 5 }),
-    ))
-
     return {
-      inject: [],
+      inject: ['slots'],
       apply(ctx) {
-        ctx.inject(['betterSidebar'], scoped => {
-          if (scoped.betterSidebar === undefined) return undefined
-          return scoped.effect(() => scoped.betterSidebar.registerTab({
-            id: 'scope-graph:board',
-            title: 'Scope',
-            description: 'Scope 与卡片图',
-            order: 60,
-            single: true,
-            icon,
-            component: ScopeBoard,
-          }))
-        })
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: PANEL_ID,
+          order: SIDEBAR_ORDER,
+          label: () => PANEL_TITLE,
+        }, PanelIcon)), 'dsh-scope-graph: 侧栏条目')
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: PANEL_ID,
+          inject: () => ({ ctx }),
+        }, ScopeBoard)), 'dsh-scope-graph: 主面板')
       },
     }
   },
