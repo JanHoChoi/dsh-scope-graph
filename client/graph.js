@@ -102,25 +102,10 @@ export function layoutStatus(groups, options = {}) {
   return { positions, heads }
 }
 
-/** 组织一段可直接粘到新会话的开工 prompt。 */
+/** 组织一段可直接粘到新会话的开工 prompt；目标与验收标准由 agent 用工具读取。 */
 export function buildCardPrompt(scope, card) {
-  const deps = card['depends-on'] ?? []
-  const criteria = card['done-criteria'] ?? []
-  const lines = [
-    `请开始推进 scope「${scope.title || scope.id || '未命名 scope'}」里的卡片「${card.title || card.id}」（id: ${card.id}）。`,
-    '',
-    `scope 目标：${scope.goal || '（未填写）'}`,
-    `卡片目标：${card.goal || card.title || card.id}`,
-    '验收标准：',
-  ]
-  if (criteria.length === 0) lines.push('- （没有验收标准）')
-  else for (const criterion of criteria) lines.push(`- ${criterion}`)
-  lines.push(
-    '',
-    `前置依赖：${deps.length === 0 ? '无' : deps.join('、')}`,
-    `当前状态：${card.state}`,
-    '',
-    '推进约定：先读 scope_get / card_get 了解上下文；一次只推进这张卡，完成后置为 review 并停下，等我确认后再置 done；不要顺手改其他卡片。',
-  )
-  return lines.join('\n')
+  return [
+    `推进 scope「${scope.title || scope.id || '未命名 scope'}」（id: ${scope.id}）里的卡片「${card.title || card.id}」（id: ${card.id}）。`,
+    '先用 scope_get / card_get 读取它的目标、验收标准与 depends-on，再按验收标准实现；完成后把卡片置为 review 并停下，等我确认后再置 done。',
+  ].join('\n')
 }

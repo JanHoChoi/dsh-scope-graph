@@ -73,14 +73,15 @@ test('status layout puts groups in columns with headers', () => {
 
 import { buildCardPrompt } from '../client/graph.js'
 
-test('buildCardPrompt includes scope, card, criteria and workflow rules', () => {
+test('buildCardPrompt only carries scope/card ids and the review gate', () => {
   const scope = { id: 's1', title: '登录重构', goal: '抽 auth 服务' }
   const target = { id: 'c1', title: '迁移 refresh', goal: '覆盖并发', state: 'todo', 'depends-on': ['a'], 'done-criteria': ['有单测'] }
   const prompt = buildCardPrompt(scope, target)
   assert.match(prompt, /登录重构/)
-  assert.match(prompt, /迁移 refresh/)
-  assert.match(prompt, /有单测/)
-  assert.match(prompt, /前置依赖：a/)
+  assert.match(prompt, /s1/)
+  assert.match(prompt, /c1/)
+  assert.match(prompt, /scope_get/)
   assert.match(prompt, /review/)
+  assert.equal(prompt.split('\n').length, 2)
 })
 
