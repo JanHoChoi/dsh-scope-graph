@@ -2,7 +2,7 @@ import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
 import { Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { doneChain, groupCards, layoutCards, layoutStatus, withDependency } from './graph.js'
+import { buildCardPrompt, doneChain, groupCards, layoutCards, layoutStatus, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -195,13 +195,48 @@ function CardActions({ cardId, onPredecessor, onSuccessor }) {
   )
 }
 
+/** 写剪贴板：优先 clipboard API，失败退回 textarea + execCommand。 */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {}
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.append(area)
+    area.select()
+    const copied = document.execCommand('copy')
+    area.remove()
+    return copied
+  } catch {
+    return false
+  }
+}
+
 function FlowCard({ data }) {
-  const { card, settled, selected, onOpen, onHover, onPredecessor, onSuccessor } = data
+  const { scope, card, settled, selected, onOpen, onHover, onPredecessor, onSuccessor } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
+  const depCount = (card['depends-on'] ?? []).length
   const tooltip = typeof card.goal === 'string' && card.goal !== '' && card.goal !== card.title
     ? `${title}\n${card.goal}`
     : title
+  const [copyState, setCopyState] = useState('idle')
+  const copyTimer = useRef(null)
+  useEffect(() => () => {
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+  }, [])
+  const copyPrompt = async (event) => {
+    event.stopPropagation()
+    const copied = await copyText(buildCardPrompt(scope ?? {}, card))
+    setCopyState(copied ? 'copied' : 'failed')
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+    copyTimer.current = setTimeout(() => setCopyState('idle'), 1600)
+  }
+  const copyLabel = copyState === 'copied' ? '已复制 prompt' : copyState === 'failed' ? '复制失败' : '复制 prompt'
   return (
     <div className="sg-flow-card" onMouseEnter={() => onHover(card.id)} onMouseLeave={() => onHover('')}>
       <Handle type="target" position={Position.Left} className="sg-flow-handle" />
@@ -225,6 +260,19 @@ function FlowCard({ data }) {
         </div>
         <div className="sg-card-title">{title}</div>
         {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
+        <div className="sg-card-footer">
+          <span className="sg-card-dep">{`前置 ${depCount}`}</span>
+          <span className="sg-card-spacer" />
+          <button
+            type="button"
+            className={cx('sg-card-prompt', 'nodrag', 'nopan', copyState !== 'idle' && copyState === 'copied' && 'is-done')}
+            title={copyLabel}
+            aria-label={copyLabel}
+            onClick={copyPrompt}
+          >
+            {copyState === 'copied' ? ICONS.check(11) : ICONS.clipboard(11)}
+          </button>
+        </div>
       </div>
       <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />
       <Handle type="source" position={Position.Right} className="sg-flow-handle" />
@@ -368,6 +416,7 @@ function ScopeBoard(props) {
     position: nodePositions[card.id] ?? dagLayout.get(card.id) ?? { x: 0, y: 0 },
     data: {
       card,
+      scope: current,
       settled: card.state === 'done' || card.state === 'dropped',
       selected: card.id === selectedCardId,
       onOpen: openCard,
@@ -430,6 +479,7 @@ function ScopeBoard(props) {
           position: statusNodePositions[card.id] ?? statusLayout.positions.get(card.id) ?? { x: 0, y: 0 },
           data: {
             card,
+            scope: current,
             settled: false,
             selected: card.id === selectedCardId,
             onOpen: openCard,

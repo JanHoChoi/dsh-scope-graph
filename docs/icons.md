@@ -23,7 +23,7 @@
 | 刷新 | `refresh` | `refresh-cw` | lucide 原创，ISC |
 | doctor | `doctor` | `shield-check` | lucide 原创，ISC |
 | 目录 | `folder` | `folder` | lucide 原创，ISC |
-| 左侧栏入口 | `network` | `network` | lucide 原创，ISC |
+| 左侧栏入口 | `network` | `network` | lucide 原创，ISC |`n| 复制 prompt | `clipboard` | `clipboard` | lucide 原创，ISC |
 | 关闭 | `close` | `x` | Feather 衍生，MIT |
 | 返回 | `back` | `chevron-left` | Feather 衍生，MIT |
 | 右箭头 | `chevronRight` | `chevron-right` | Feather 衍生，MIT |

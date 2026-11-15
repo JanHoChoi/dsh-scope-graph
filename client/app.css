@@ -285,7 +285,7 @@
   gap: 6px;
   box-sizing: border-box;
   width: 170px;
-  height: 118px;
+  height: 140px;
   overflow: hidden;
   padding: 10px 12px;
   border: 1px solid var(--sg-line);
@@ -943,10 +943,6 @@
 }
 
 /* 卡片图：无列 DAG、悬停前置/后置入口、状态分组视图。 */
-.sg-card-wrap .sg-card {
-  position: relative;
-}
-
 .sg-card-actions {
   display: flex;
   gap: 4px;
@@ -955,12 +951,6 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
-}
-
-.sg-card-wrap:hover .sg-card-actions,
-.sg-card-wrap:focus-within .sg-card-actions {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .sg-card-action {
@@ -1031,3 +1021,11 @@
 .sg-group-dot { width: 6px; height: 6px; border-radius: 3px; flex: 0 0 auto; }
 .sg-group-title { font-size: 12px; color: var(--sg-ink-2); }
 .sg-group-count { font-size: 11px; color: var(--sg-ink-3); font-family: var(--sg-font-mono); }
+
+/* 卡片底部：前置数量与复制 prompt。 */
+.sg-card-footer { display: flex; align-items: center; gap: 4px; margin-top: auto; }
+.sg-card-dep { font-size: 11px; color: var(--sg-ink-3); }
+.sg-card-spacer { flex: 1 1 auto; }
+.sg-card-prompt { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--sg-ink-3); cursor: pointer; }
+.sg-card-prompt:hover { background: var(--sg-hover); border-color: var(--sg-line-2); color: var(--sg-ink); }
+.sg-card-prompt.is-done { color: var(--sg-success); }
