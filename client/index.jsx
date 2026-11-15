@@ -435,13 +435,12 @@ function ScopeBoard(props) {
 
   async function chooseRoot() {
     const workspace = typeof ctx?.get === 'function' ? ctx.get('uiWorkspace') : undefined
-    const pick = workspace?.pickDirectory
-    if (typeof pick !== 'function') {
+    if (typeof workspace?.pickDirectory !== 'function') {
       setActionError('当前环境没有目录选择器')
       return
     }
     try {
-      const path = await pick()
+      const path = await workspace.pickDirectory()
       if (path === null || path === undefined) return
       const response = await fetch('/scope-graph/api/root', {
         method: 'POST',
