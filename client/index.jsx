@@ -1,5 +1,6 @@
 import React from 'react'
 import appCss from './app.css'
+import { groupCards, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -236,7 +237,34 @@ function layoutGraph(cards) {
   return { width, height, lanes, placements, edges }
 }
 
-function CardNode({ placement, selected, onOpen, onHover, onFocusChange }) {
+const STATUS_COLORS = {
+  ready: 'var(--dsw-alias-state-success-primary)',
+  doing: 'var(--dsw-alias-state-business-primary)',
+  blocked: 'var(--dsw-alias-state-warn-primary)',
+}
+
+let rememberedGraphView = 'dag'
+
+function CardActions({ cardId, onPredecessor, onSuccessor }) {
+  const stop = handler => event => {
+    event.stopPropagation()
+    handler(cardId)
+  }
+  return (
+    <div className="sg-card-actions">
+      <button type="button" className="sg-card-action" title="新建前置卡片" onClick={stop(onPredecessor)}>
+        {ICONS.plus(10)}
+        <span>前置</span>
+      </button>
+      <button type="button" className="sg-card-action" title="新建后置卡片" onClick={stop(onSuccessor)}>
+        {ICONS.plus(10)}
+        <span>后置</span>
+      </button>
+    </div>
+  )
+}
+
+function CardNode({ placement, selected, onOpen, onHover, onFocusChange, onPredecessor, onSuccessor }) {
   const card = placement.card
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
@@ -245,30 +273,35 @@ function CardNode({ placement, selected, onOpen, onHover, onFocusChange }) {
     : title
   return (
     <div
-      className={cx('sg-card', selected && 'is-selected')}
+      className="sg-card-wrap"
       style={{ left: placement.x, top: placement.y }}
-      role="button"
-      tabIndex={0}
-      aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
-      title={tooltip}
-      onClick={() => onOpen(card.id)}
       onMouseEnter={() => onHover(card.id)}
       onMouseLeave={() => onHover('')}
-      onFocus={() => onFocusChange(card.id)}
-      onBlur={() => onFocusChange('')}
-      onKeyDown={event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        onOpen(card.id)
-      }}
     >
-      <div className="sg-card-top">
-        <span className="sg-card-id">{card.id}</span>
-        {statusDot(color, 5)}
-        <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
+      <div
+        className={cx('sg-card', selected && 'is-selected')}
+        role="button"
+        tabIndex={0}
+        aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
+        title={tooltip}
+        onClick={() => onOpen(card.id)}
+        onFocus={() => onFocusChange(card.id)}
+        onBlur={() => onFocusChange('')}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          onOpen(card.id)
+        }}
+      >
+        <div className="sg-card-top">
+          <span className="sg-card-id">{card.id}</span>
+          {statusDot(color, 5)}
+          <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
+        </div>
+        <div className="sg-card-title">{title}</div>
+        {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
       </div>
-      <div className="sg-card-title">{title}</div>
-      {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
+      <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />
     </div>
   )
 }
@@ -286,6 +319,7 @@ function ScopeBoard(props) {
   const [selectedCardId, setSelectedCardId] = useState('')
   const [hoveredCardId, setHoveredCardId] = useState('')
   const [focusedCardId, setFocusedCardId] = useState('')
+  const [graphView, setGraphView] = useState(rememberedGraphView)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [doctorReports, setDoctorReports] = useState({})
@@ -520,9 +554,15 @@ function ScopeBoard(props) {
     )
   }
 
-  function startNewCard(dependencies = []) {
-    setDraft({ cardDeps: dependencies.join(', ') })
-    setDialog({ kind: 'newCard' })
+  function switchGraphView(next) {
+    rememberedGraphView = next
+    setGraphView(next)
+  }
+
+  function openNewCard(relation = 'root', anchorId = '') {
+    const prefill = relation === 'successor' ? anchorId : ''
+    setDraft({ cardDeps: prefill })
+    setDialog({ kind: 'newCard', relation, anchorId })
   }
 
   function startNewScope() {
@@ -558,18 +598,32 @@ function ScopeBoard(props) {
       setActionError('卡片需要 id 与标题')
       return
     }
+    const relation = dialog.relation ?? 'root'
+    const anchorId = dialog.anchorId ?? ''
     const deps = (draft.cardDeps ?? '').split(',').map(item => item.trim()).filter(Boolean)
     const created = await call('card_create', {
       scope: current.id, id, title,
       goal: (draft.cardGoal ?? '').trim() || title,
       'depends-on': deps,
     })
-    if (created) {
-      setSelectedCardId(id)
-      setView('board')
-      setDialog(null)
-      setDraft({})
+    if (!created) return
+    if (relation === 'predecessor' && anchorId !== '') {
+      const anchor = cards.find(item => item.id === anchorId)
+      if (anchor !== undefined) {
+        const linked = await call('card_update', {
+          scope: current.id,
+          card: anchor.id,
+          'depends-on': withDependency(anchor['depends-on'], id),
+        })
+        if (!linked) {
+          setActionError(`卡片 ${id} 已创建，但没能加入 ${anchor.id} 的依赖；请手动在 ${anchor.id} 上补 depends-on。`)
+        }
+      }
     }
+    setSelectedCardId(id)
+    setView('board')
+    setDialog(null)
+    setDraft({})
   }
 
   async function submitNote() {
@@ -626,31 +680,21 @@ function ScopeBoard(props) {
     )
   }
 
-  function graphView() {
+  function dagView() {
     const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
     if (activeCards.length === 0) {
       return (
         <div className="sg-empty-box">
           <span>这个 scope 还没有活跃卡片。</span>
-          <button type="button" className="sg-button sg-button-primary" onClick={() => startNewCard()}>新建卡片</button>
+          <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
         </div>
       )
     }
     const layout = layoutGraph(activeCards)
-    const lastLane = layout.lanes[layout.lanes.length - 1]
-    const lastLaneCards = layout.placements.filter(placement => placement.level === lastLane.level).map(placement => placement.card.id)
-    const tileY = CARD.pad + CARD.head + lastLaneCards.length * CARD.height + lastLaneCards.length * CARD.cardGap
     const highlight = hoveredCardId || selectedCardId || focusedCardId
     return (
       <div className="sg-graph-scroll">
-        <div className="sg-graph-canvas" style={{ width: layout.width, height: layout.height }}>
-          {layout.lanes.map(lane => (
-            <div
-              key={`lane-${lane.level}`}
-              className="sg-lane"
-              style={{ left: lane.x, width: CARD.lane, height: layout.height }}
-            />
-          ))}
+        <div className="sg-graph-canvas" style={{ width: layout.width, height: layout.height + 30 }}>
           <svg
             className="sg-edge-layer"
             width={layout.width}
@@ -669,16 +713,6 @@ function ScopeBoard(props) {
               />
             ))}
           </svg>
-          {layout.lanes.map(lane => (
-            <div
-              key={`head-${lane.level}`}
-              className="sg-lane-head"
-              style={{ left: lane.x + CARD.pad }}
-            >
-              <span className="sg-bold">{`第 ${lane.level + 1} 层`}</span>
-              <span className="sg-lane-head-count">{`${lane.count} 张`}</span>
-            </div>
-          ))}
           {layout.placements.map(placement => (
             <CardNode
               key={placement.card.id}
@@ -687,20 +721,84 @@ function ScopeBoard(props) {
               onOpen={openCard}
               onHover={setHoveredCardId}
               onFocusChange={setFocusedCardId}
+              onPredecessor={cardId => openNewCard('predecessor', cardId)}
+              onSuccessor={cardId => openNewCard('successor', cardId)}
             />
           ))}
-          <button
-            type="button"
-            className="sg-add-tile"
-            style={{ left: lastLane.x + CARD.pad, top: tileY }}
-            onClick={() => startNewCard(lastLaneCards)}
-            title="新建下游卡片，自动带上 depends-on"
-          >
-            <span className="sg-muted-2">{ICONS.plus(14)}</span>
-            <span className="sg-note-sub">新建下游卡片</span>
-            <span className="sg-hint">自动补 depends-on</span>
-          </button>
         </div>
+      </div>
+    )
+  }
+
+  function statusView() {
+    const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
+    if (activeCards.length === 0) {
+      return (
+        <div className="sg-empty-box">
+          <span>这个 scope 还没有活跃卡片。</span>
+          <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
+        </div>
+      )
+    }
+    const groups = groupCards(activeCards)
+    const columns = [
+      { key: 'ready', title: '可开始', color: STATUS_COLORS.ready, items: groups.ready },
+      { key: 'doing', title: '进行中', color: STATUS_COLORS.doing, items: groups.doing },
+      { key: 'blocked', title: '等待前置', color: STATUS_COLORS.blocked, items: groups.blocked },
+    ]
+    const upstreamOf = card => (card['depends-on'] ?? []).find(dep => {
+      const upstream = cards.find(item => item.id === dep)
+      return upstream !== undefined && upstream.state !== 'done'
+    })
+    return (
+      <div className="sg-status-groups">
+        {columns.map(column => (
+          <div key={column.key} className="sg-status-group">
+            <div className="sg-status-head">
+              {statusDot(column.color, 6)}
+              <span className="sg-status-title">{column.title}</span>
+              <span className="sg-status-count">{column.items.length}</span>
+            </div>
+            {column.items.length === 0
+              ? <div className="sg-hint">没有卡片</div>
+              : column.items.map(item => {
+                const color = CARD_COLORS[item.state] ?? 'var(--dsw-alias-label-tertiary)'
+                const waiting = upstreamOf(item)
+                const meta = column.key === 'blocked'
+                  ? `等待 ${waiting ?? '前置'} 完成`
+                  : column.key === 'doing'
+                    ? `${(item['depends-on'] ?? []).length} 个前置已完成，正在推进`
+                    : '无未完成前置，可直接开始'
+                return (
+                  <div key={item.id} className="sg-card-wrap sg-card-wrap-static">
+                    <div
+                      className="sg-mini-card"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openCard(item.id)}
+                      onKeyDown={event => {
+                        if (event.key !== 'Enter' && event.key !== ' ') return
+                        event.preventDefault()
+                        openCard(item.id)
+                      }}
+                    >
+                      <div className="sg-mini-top">
+                        <span className="sg-mini-id">{item.id}</span>
+                        <span className="sg-mini-state" style={{ color }}>{statusDot(color, 5)}{CARD_LABELS[item.state] || item.state}</span>
+                      </div>
+                      <div className="sg-mini-title">{item.title || item.id}</div>
+                      <div className="sg-mini-meta">{meta}</div>
+                    </div>
+                    <CardActions
+                      cardId={item.id}
+                      onPredecessor={cardId => openNewCard('predecessor', cardId)}
+                      onSuccessor={cardId => openNewCard('successor', cardId)}
+                    />
+                  </div>
+                )
+              })}
+          </div>
+        ))}
       </div>
     )
   }
@@ -856,6 +954,7 @@ function ScopeBoard(props) {
           {metaText(`${counts.notes} 条 note`)}
           <span className="sg-spacer" />
           <button type="button" className="sg-button" onClick={startNote}>写 note</button>
+          <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>+ 新建卡片</button>
         </div>
       </div>
     )
@@ -1031,10 +1130,15 @@ function ScopeBoard(props) {
           <div className="sg-section">
             <div className="sg-section-head">
               <span className="sg-section-title">卡片图</span>
-              <span className="sg-hint">按依赖层级排列</span>
+              <span className="sg-hint">{graphView === 'dag' ? '按依赖关系排列' : '按依赖派生状态分组'}</span>
               {count.review > 0 ? <span className="sg-hint">{`${count.review} 张待确认`}</span> : null}
+              <span className="sg-spacer" />
+              <div className="sg-view-switch">
+                <button type="button" className={cx('sg-view-tab', graphView === 'dag' && 'is-active')} onClick={() => switchGraphView('dag')}>DAG</button>
+                <button type="button" className={cx('sg-view-tab', graphView === 'status' && 'is-active')} onClick={() => switchGraphView('status')}>状态</button>
+              </div>
             </div>
-            {graphView()}
+            {graphView === 'dag' ? dagView() : statusView()}
           </div>
           {settledSection()}
           {cards.some(item => item.error !== undefined)
@@ -1301,9 +1405,18 @@ function ScopeBoard(props) {
         </div>
       )
     } else if (dialog.kind === 'newCard') {
+      const relation = dialog.relation ?? 'root'
+      const anchor = cards.find(item => item.id === dialog.anchorId)
+      const anchorLabel = anchor?.title || anchor?.id || '当前卡'
+      const dialogTitle = relation === 'predecessor' ? '新建前置卡片' : relation === 'successor' ? '新建后置卡片' : '新建卡片'
+      const dialogCaption = relation === 'predecessor'
+        ? `建一张「${anchorLabel}」依赖的卡；它会排在这张卡之前`
+        : relation === 'successor'
+          ? `建一张依赖「${anchorLabel}」的卡；这张卡完成后才能开始`
+          : '无依赖，直接放进卡片图'
       content = (
         <div className="sg-dialog">
-          {titleRow('新建卡片', current.title || current.id)}
+          {titleRow(dialogTitle, dialogCaption)}
           <div className="sg-field">
             <span className="sg-field-label">id</span>
             <input className="sg-input" placeholder="如 refresh-extract" value={draft.cardId ?? ''} onChange={event => setDraft({ ...draft, cardId: event.target.value })} />

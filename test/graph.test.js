@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { groupCards, withDependency } from '../client/graph.js'
+
+const card = (id, state, dependsOn = []) => ({ id, state, 'depends-on': dependsOn })
+
+test('groups active cards by derived readiness', () => {
+  const cards = [
+    card('a', 'done'),
+    card('b', 'todo'),
+    card('c', 'todo', ['a']),
+    card('d', 'todo', ['b']),
+    card('e', 'doing', ['a']),
+    card('f', 'review', ['d']),
+  ]
+  const groups = groupCards(cards)
+  assert.deepEqual(groups.ready.map(item => item.id), ['b', 'c'])
+  assert.deepEqual(groups.doing.map(item => item.id), ['e'])
+  assert.deepEqual(groups.blocked.map(item => item.id), ['d', 'f'])
+})
+
+test('a predecessor dependency shifts the downstream cards by one level', () => {
+  const base = [card('a', 'todo'), card('c', 'todo', ['a'])]
+  const before = groupCards(base)
+  assert.deepEqual(before.ready.map(item => item.id), ['a'])
+  assert.deepEqual(before.blocked.map(item => item.id), ['c'])
+  const inserted = [card('p', 'todo'), card('a', 'todo', ['p']), card('c', 'todo', ['a'])]
+  const groups = groupCards(inserted)
+  assert.deepEqual(groups.ready.map(item => item.id), ['p'])
+  assert.deepEqual(groups.blocked.map(item => item.id), ['a', 'c'])
+})
+
+test('adding a dependency keeps order and does not duplicate', () => {
+  assert.deepEqual(withDependency(['a'], 'b'), ['a', 'b'])
+  assert.deepEqual(withDependency(['a', 'b'], 'a'), ['a', 'b'])
+  assert.deepEqual(withDependency(undefined, 'x'), ['x'])
+})
