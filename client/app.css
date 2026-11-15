@@ -943,11 +943,6 @@
 }
 
 /* 卡片图：无列 DAG、悬停前置/后置入口、状态分组视图。 */
-.sg-card-wrap-static {
-  position: relative;
-  width: 100%;
-}
-
 .sg-card-wrap .sg-card {
   position: relative;
 }
@@ -1011,48 +1006,6 @@
   font-weight: 600;
 }
 
-.sg-status-groups {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.sg-status-group {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sg-status-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sg-status-title { font-size: 12px; color: var(--sg-ink-2); }
-.sg-status-count { font-size: 11px; color: var(--sg-ink-3); font-family: var(--sg-font-mono); }
-
-.sg-mini-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 9px;
-  border: 1px solid var(--sg-line);
-  border-radius: 7px;
-  background: var(--sg-card);
-  cursor: pointer;
-}
-
-.sg-mini-card:hover { border-color: var(--sg-line-2); }
-
-.sg-mini-top { display: flex; align-items: center; gap: 5px; }
-.sg-mini-id { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sg-font-mono); font-size: 11px; color: var(--sg-ink-3); }
-.sg-mini-state { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
-.sg-mini-title { font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--sg-ink); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.sg-mini-meta { font-size: 11px; line-height: 1.4; color: var(--sg-ink-3); }
-
 .sg-card.is-settled { opacity: 0.55; }
 .sg-card.is-settled:hover { opacity: 1; }
 .sg-card.is-settled .sg-card-title { color: var(--sg-ink-2); }
@@ -1072,3 +1025,9 @@
 .sg-flow-card:hover .sg-card-actions,
 .sg-flow-card:focus-within .sg-card-actions { opacity: 1; pointer-events: auto; }
 .sg-flow-card .sg-card-actions { position: relative; z-index: 2; }
+
+/* 状态视图列头：与 DAG 共用 React Flow 画布。 */
+.sg-group-head { display: flex; align-items: center; gap: 6px; width: 170px; padding-bottom: 4px; }
+.sg-group-dot { width: 6px; height: 6px; border-radius: 3px; flex: 0 0 auto; }
+.sg-group-title { font-size: 12px; color: var(--sg-ink-2); }
+.sg-group-count { font-size: 11px; color: var(--sg-ink-3); font-family: var(--sg-font-mono); }

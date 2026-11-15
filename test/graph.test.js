@@ -55,3 +55,18 @@ test('doneChain collects the done downstream chain of a done card', () => {
   assert.deepEqual(doneChain(cards, 'c'), [])
 })
 
+
+import { layoutStatus } from '../client/graph.js'
+
+test('status layout puts groups in columns with headers', () => {
+  const groups = {
+    ready: [card('a', 'todo')],
+    doing: [card('b', 'doing')],
+    blocked: [card('c', 'todo', ['b']), card('d', 'todo', ['b'])],
+  }
+  const { positions, heads } = layoutStatus(groups)
+  assert.equal(heads.length, 3)
+  assert.ok(positions.get('b').x > positions.get('a').x)
+  assert.ok(positions.get('d').y > positions.get('c').y)
+})
+

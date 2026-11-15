@@ -83,3 +83,21 @@ export function doneChain(cards, rootId) {
   }
   return found
 }
+
+/** 状态视图的列布局：三组卡片按列排开，返回卡片坐标与列头坐标。 */
+export function layoutStatus(groups, options = {}) {
+  const columnGap = options.columnGap ?? 48
+  const headerHeight = options.headerHeight ?? 40
+  const rowGap = options.rowGap ?? 32
+  const positions = new Map()
+  const heads = []
+  const keys = ['ready', 'doing', 'blocked']
+  keys.forEach((key, index) => {
+    const x = index * (NODE_SIZE.width + columnGap)
+    heads.push({ key, x, y: 0 })
+    ;(groups[key] ?? []).forEach((card, row) => {
+      positions.set(card.id, { x, y: headerHeight + row * (NODE_SIZE.height + rowGap) })
+    })
+  })
+  return { positions, heads }
+}

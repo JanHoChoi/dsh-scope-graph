@@ -2,7 +2,7 @@ import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
 import { Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { doneChain, groupCards, layoutCards, withDependency } from './graph.js'
+import { doneChain, groupCards, layoutCards, layoutStatus, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -232,7 +232,17 @@ function FlowCard({ data }) {
   )
 }
 
-const NODE_TYPES = { sgCard: FlowCard }
+function GroupHead({ data }) {
+  return (
+    <div className="sg-group-head">
+      <span className="sg-group-dot" style={{ background: data.color }} />
+      <span className="sg-group-title">{data.title}</span>
+      <span className="sg-group-count">{data.count}</span>
+    </div>
+  )
+}
+
+const NODE_TYPES = { sgCard: FlowCard, sgGroupHead: GroupHead }
 const FIT_VIEW_OPTIONS = { padding: 0.2 }
 const PRO_OPTIONS = { hideAttribution: true }
 
@@ -251,6 +261,7 @@ function ScopeBoard(props) {
   const [focusedCardId, setFocusedCardId] = useState('')
   const [graphView, setGraphView] = useState(rememberedGraphView)
   const [nodePositions, setNodePositions] = useState({})
+  const [statusNodePositions, setStatusNodePositions] = useState({})
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [doctorReports, setDoctorReports] = useState({})
@@ -345,6 +356,7 @@ function ScopeBoard(props) {
 
   useEffect(() => {
     setNodePositions({})
+    setStatusNodePositions({})
   }, [current?.id, flowSignature])
 
   const dagCards = cards.filter(item => item.error === undefined)
@@ -391,6 +403,46 @@ function ScopeBoard(props) {
     }
     return edges
   }, [flowSignature, hoveredCardId, selectedCardId, focusedCardId])
+
+  const statusGroups = groupCards(dagCards)
+  const statusLayout = React.useMemo(() => layoutStatus(statusGroups), [flowSignature])
+  const STATUS_GROUP_META = {
+    ready: { title: '可开始', color: STATUS_COLORS.ready },
+    doing: { title: '进行中', color: STATUS_COLORS.doing },
+    blocked: { title: '等待前置', color: STATUS_COLORS.blocked },
+  }
+  const statusNodes = React.useMemo(() => {
+    const heads = statusLayout.heads.map(head => ({
+      id: `head:${head.key}`,
+      type: 'sgGroupHead',
+      draggable: false,
+      selectable: false,
+      position: { x: head.x, y: head.y },
+      data: { ...STATUS_GROUP_META[head.key], count: (statusGroups[head.key] ?? []).length },
+    }))
+    const nodes = []
+    for (const key of ['ready', 'doing', 'blocked']) {
+      for (const card of statusGroups[key] ?? []) {
+        nodes.push({
+          id: card.id,
+          type: 'sgCard',
+          draggable: true,
+          position: statusNodePositions[card.id] ?? statusLayout.positions.get(card.id) ?? { x: 0, y: 0 },
+          data: {
+            card,
+            settled: false,
+            selected: card.id === selectedCardId,
+            onOpen: openCard,
+            onHover: setHoveredCardId,
+            onPredecessor: cardId => openNewCard('predecessor', cardId),
+            onSuccessor: cardId => openNewCard('successor', cardId),
+          },
+        })
+      }
+    }
+    return [...heads, ...nodes]
+  }, [flowSignature, selectedCardId, statusNodePositions, current?.id])
+
 
   async function call(action, payload) {
     setBusy(true)
@@ -705,65 +757,21 @@ function ScopeBoard(props) {
         </div>
       )
     }
-    const groups = groupCards(activeCards)
-    const columns = [
-      { key: 'ready', title: '可开始', color: STATUS_COLORS.ready, items: groups.ready },
-      { key: 'doing', title: '进行中', color: STATUS_COLORS.doing, items: groups.doing },
-      { key: 'blocked', title: '等待前置', color: STATUS_COLORS.blocked, items: groups.blocked },
-    ]
-    const upstreamOf = card => (card['depends-on'] ?? []).find(dep => {
-      const upstream = cards.find(item => item.id === dep)
-      return upstream !== undefined && upstream.state !== 'done'
-    })
     return (
-      <div className="sg-status-groups">
-        {columns.map(column => (
-          <div key={column.key} className="sg-status-group">
-            <div className="sg-status-head">
-              {statusDot(column.color, 6)}
-              <span className="sg-status-title">{column.title}</span>
-              <span className="sg-status-count">{column.items.length}</span>
-            </div>
-            {column.items.length === 0
-              ? <div className="sg-hint">没有卡片</div>
-              : column.items.map(item => {
-                const color = CARD_COLORS[item.state] ?? 'var(--dsw-alias-label-tertiary)'
-                const waiting = upstreamOf(item)
-                const meta = column.key === 'blocked'
-                  ? `等待 ${waiting ?? '前置'} 完成`
-                  : column.key === 'doing'
-                    ? `${(item['depends-on'] ?? []).length} 个前置已完成，正在推进`
-                    : '无未完成前置，可直接开始'
-                return (
-                  <div key={item.id} className="sg-card-wrap sg-card-wrap-static">
-                    <div
-                      className="sg-mini-card"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => openCard(item.id)}
-                      onKeyDown={event => {
-                        if (event.key !== 'Enter' && event.key !== ' ') return
-                        event.preventDefault()
-                        openCard(item.id)
-                      }}
-                    >
-                      <div className="sg-mini-top">
-                        <span className="sg-mini-id">{item.id}</span>
-                        <span className="sg-mini-state" style={{ color }}>{statusDot(color, 5)}{CARD_LABELS[item.state] || item.state}</span>
-                      </div>
-                      <div className="sg-mini-title">{item.title || item.id}</div>
-                      <div className="sg-mini-meta">{meta}</div>
-                    </div>
-                    <CardActions
-                      cardId={item.id}
-                      onPredecessor={cardId => openNewCard('predecessor', cardId)}
-                      onSuccessor={cardId => openNewCard('successor', cardId)}
-                    />
-                  </div>
-                )
-              })}
-          </div>
-        ))}
+      <div className="sg-flow-host">
+        <ReactFlow
+          key={`status:${current.id}:${flowSignature}`}
+          nodes={statusNodes}
+          edges={[]}
+          nodeTypes={NODE_TYPES}
+          fitView
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          minZoom={0.4}
+          maxZoom={1.6}
+          nodesConnectable={false}
+          onNodeDragStop={(event, node) => setStatusNodePositions(previous => ({ ...previous, [node.id]: node.position }))}
+          proOptions={PRO_OPTIONS}
+        />
       </div>
     )
   }
