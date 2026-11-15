@@ -1070,3 +1070,7 @@
 .sg-mini-state { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
 .sg-mini-title { font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--sg-ink); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sg-mini-meta { font-size: 11px; line-height: 1.4; color: var(--sg-ink-3); }
+
+.sg-card.is-settled { opacity: 0.55; }
+.sg-card.is-settled:hover { opacity: 1; }
+.sg-card.is-settled .sg-card-title { color: var(--sg-ink-2); }

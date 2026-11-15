@@ -33,7 +33,7 @@ const SCOPE_COLORS = {
 }
 const ACCENT = 'var(--dsw-alias-state-business-primary)'
 const DUAL_PANE_MIN = 880
-const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200 }
+const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 32, pad: 9, head: 22, tile: 88, minHeight: 200 }
 const PANEL_ID = 'scope-graph'
 const PANEL_TITLE = 'dsh-scope-graph'
 const SIDEBAR_ORDER = 5
@@ -264,7 +264,7 @@ function CardActions({ cardId, onPredecessor, onSuccessor }) {
   )
 }
 
-function CardNode({ placement, selected, onOpen, onHover, onFocusChange, onPredecessor, onSuccessor }) {
+function CardNode({ placement, selected, settled, onOpen, onHover, onFocusChange, onPredecessor, onSuccessor }) {
   const card = placement.card
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
@@ -279,7 +279,7 @@ function CardNode({ placement, selected, onOpen, onHover, onFocusChange, onPrede
       onMouseLeave={() => onHover('')}
     >
       <div
-        className={cx('sg-card', selected && 'is-selected')}
+        className={cx('sg-card', selected && 'is-selected', settled && 'is-settled')}
         role="button"
         tabIndex={0}
         aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
@@ -301,7 +301,7 @@ function CardNode({ placement, selected, onOpen, onHover, onFocusChange, onPrede
         <div className="sg-card-title">{title}</div>
         {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
       </div>
-      <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />
+      {settled ? null : <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />}
     </div>
   )
 }
@@ -680,16 +680,16 @@ function ScopeBoard(props) {
   }
 
   function dagView() {
-    const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
-    if (activeCards.length === 0) {
+    const allCards = cards.filter(item => item.error === undefined)
+    if (allCards.length === 0) {
       return (
         <div className="sg-empty-box">
-          <span>这个 scope 还没有活跃卡片。</span>
+          <span>这个 scope 还没有卡片。</span>
           <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
         </div>
       )
     }
-    const layout = layoutGraph(activeCards)
+    const layout = layoutGraph(allCards)
     const highlight = hoveredCardId || selectedCardId || focusedCardId
     return (
       <div className="sg-graph-scroll">
@@ -717,6 +717,7 @@ function ScopeBoard(props) {
               key={placement.card.id}
               placement={placement}
               selected={placement.card.id === selectedCardId}
+              settled={placement.card.state === 'done' || placement.card.state === 'dropped'}
               onOpen={openCard}
               onHover={setHoveredCardId}
               onFocusChange={setFocusedCardId}
@@ -1139,7 +1140,7 @@ function ScopeBoard(props) {
             </div>
             {graphView === 'dag' ? dagView() : statusView()}
           </div>
-          {settledSection()}
+          {graphView === 'status' ? settledSection() : null}
           {cards.some(item => item.error !== undefined)
             ? (
               <div className="sg-section">
