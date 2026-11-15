@@ -45,3 +45,13 @@ test('dagre lays successors to the right of their predecessors', () => {
   assert.equal(positions.get('a').x, positions.get('c').x)
 })
 
+
+import { doneChain } from '../client/graph.js'
+
+test('doneChain collects the done downstream chain of a done card', () => {
+  const cards = [card('a', 'done'), card('b', 'done', ['a']), card('c', 'doing', ['b']), card('d', 'done', ['c'])]
+  assert.deepEqual(doneChain(cards, 'a'), ['a', 'b', 'd'])
+  assert.deepEqual(doneChain(cards, 'b'), ['b', 'd'])
+  assert.deepEqual(doneChain(cards, 'c'), [])
+})
+

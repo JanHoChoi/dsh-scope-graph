@@ -56,3 +56,30 @@ export function layoutCards(cards, options = {}) {
   }
   return positions
 }
+
+/** 返回以 rootId 为起点、仍为 done 的下游卡 id 列表（含自身）；root 不是 done 时返回空。 */
+export function doneChain(cards, rootId) {
+  const byId = new Map(cards.map(card => [card.id, card]))
+  if (byId.get(rootId)?.state !== 'done') return []
+  const dependents = new Map()
+  for (const card of cards) {
+    for (const dep of card['depends-on'] ?? []) {
+      if (!dependents.has(dep)) dependents.set(dep, [])
+      dependents.get(dep).push(card.id)
+    }
+  }
+  const seen = new Set([rootId])
+  const queue = [rootId]
+  const found = []
+  while (queue.length > 0) {
+    const id = queue.shift()
+    const card = byId.get(id)
+    if (card !== undefined && card.state === 'done') found.push(id)
+    for (const next of dependents.get(id) ?? []) {
+      if (seen.has(next)) continue
+      seen.add(next)
+      queue.push(next)
+    }
+  }
+  return found
+}

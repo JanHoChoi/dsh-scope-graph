@@ -2,7 +2,7 @@ import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
 import { Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { groupCards, layoutCards, withDependency } from './graph.js'
+import { doneChain, groupCards, layoutCards, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -226,13 +226,15 @@ function FlowCard({ data }) {
         <div className="sg-card-title">{title}</div>
         {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
       </div>
-      {settled ? null : <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />}
+      <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />
       <Handle type="source" position={Position.Right} className="sg-flow-handle" />
     </div>
   )
 }
 
 const NODE_TYPES = { sgCard: FlowCard }
+const FIT_VIEW_OPTIONS = { padding: 0.2 }
+const PRO_OPTIONS = { hideAttribution: true }
 
 /** 左侧栏条目图标：宿主按面板列表的尺寸渲染。 */
 function PanelIcon(props) {
@@ -344,6 +346,51 @@ function ScopeBoard(props) {
   useEffect(() => {
     setNodePositions({})
   }, [current?.id, flowSignature])
+
+  const dagCards = cards.filter(item => item.error === undefined)
+  const dagLayout = React.useMemo(() => layoutCards(dagCards), [flowSignature])
+  const dagNodes = React.useMemo(() => dagCards.map(card => ({
+    id: card.id,
+    type: 'sgCard',
+    draggable: true,
+    position: nodePositions[card.id] ?? dagLayout.get(card.id) ?? { x: 0, y: 0 },
+    data: {
+      card,
+      settled: card.state === 'done' || card.state === 'dropped',
+      selected: card.id === selectedCardId,
+      onOpen: openCard,
+      onHover: setHoveredCardId,
+      onPredecessor: cardId => openNewCard('predecessor', cardId),
+      onSuccessor: cardId => openNewCard('successor', cardId),
+    },
+  })), [flowSignature, current?.id, selectedCardId, nodePositions])
+  const dagEdges = React.useMemo(() => {
+    const highlight = hoveredCardId || selectedCardId || focusedCardId
+    const edges = []
+    for (const card of dagCards) {
+      for (const dep of card['depends-on'] ?? []) {
+        if (!dagCards.some(item => item.id === dep)) continue
+        const active = highlight !== '' && (dep === highlight || card.id === highlight)
+        edges.push({
+          id: `${dep}->${card.id}`,
+          source: dep,
+          target: card.id,
+          type: 'smoothstep',
+          style: {
+            stroke: active ? ACCENT : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
+            strokeWidth: active ? 1.5 : 1,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 14,
+            height: 14,
+            color: active ? ACCENT : 'var(--dsw-alias-label-tertiary)',
+          },
+        })
+      }
+    }
+    return edges
+  }, [flowSignature, hoveredCardId, selectedCardId, focusedCardId])
 
   async function call(action, payload) {
     setBusy(true)
@@ -553,6 +600,11 @@ function ScopeBoard(props) {
         if (!linked) {
           setActionError(`卡片 ${id} 已创建，但没能加入 ${anchor.id} 的依赖；请手动在 ${anchor.id} 上补 depends-on。`)
         }
+        if (linked && anchor.state === 'done') {
+          for (const reopenId of doneChain(cards, anchor.id)) {
+            await call('card_update', { scope: current.id, card: reopenId, state: 'doing' })
+          }
+        }
       }
     }
     setSelectedCardId(id)
@@ -616,8 +668,7 @@ function ScopeBoard(props) {
   }
 
   function dagView() {
-    const allCards = cards.filter(item => item.error === undefined)
-    if (allCards.length === 0) {
+    if (dagCards.length === 0) {
       return (
         <div className="sg-empty-box">
           <span>这个 scope 还没有卡片。</span>
@@ -625,60 +676,20 @@ function ScopeBoard(props) {
         </div>
       )
     }
-    const layout = layoutCards(allCards)
-    const highlight = hoveredCardId || selectedCardId || focusedCardId
-    const nodes = allCards.map(card => ({
-      id: card.id,
-      type: 'sgCard',
-      draggable: true,
-      position: nodePositions[card.id] ?? layout.get(card.id) ?? { x: 0, y: 0 },
-      data: {
-        card,
-        settled: card.state === 'done' || card.state === 'dropped',
-        selected: card.id === selectedCardId,
-        onOpen: openCard,
-        onHover: setHoveredCardId,
-        onPredecessor: cardId => openNewCard('predecessor', cardId),
-        onSuccessor: cardId => openNewCard('successor', cardId),
-      },
-    }))
-    const edges = []
-    for (const card of allCards) {
-      for (const dep of card['depends-on'] ?? []) {
-        if (!allCards.some(item => item.id === dep)) continue
-        const active = highlight !== '' && (dep === highlight || card.id === highlight)
-        edges.push({
-          id: `${dep}->${card.id}`,
-          source: dep,
-          target: card.id,
-          type: 'smoothstep',
-          style: {
-            stroke: active ? ACCENT : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
-            strokeWidth: active ? 1.5 : 1,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            width: 14,
-            height: 14,
-            color: active ? ACCENT : 'var(--dsw-alias-label-tertiary)',
-          },
-        })
-      }
-    }
     return (
       <div className="sg-flow-host">
         <ReactFlow
           key={`${current.id}:${flowSignature}`}
-          nodes={nodes}
-          edges={edges}
+          nodes={dagNodes}
+          edges={dagEdges}
           nodeTypes={NODE_TYPES}
           fitView
-          fitViewOptions={{ padding: 0.2 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.4}
           maxZoom={1.6}
           nodesConnectable={false}
           onNodeDragStop={(event, node) => setNodePositions(previous => ({ ...previous, [node.id]: node.position }))}
-          proOptions={{ hideAttribution: true }}
+          proOptions={PRO_OPTIONS}
         />
       </div>
     )
