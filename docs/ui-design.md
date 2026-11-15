@@ -170,7 +170,7 @@
 - 间距只用上表刻度，不加任意值。
 - 保持一份样式表：`client/app.css` 由 esbuild 以字符串打进 bundle，插件激活时注入单个 `<style data-scope-graph>`；hover、focus-visible、禁用态用 CSS 伪类，不再用 React 状态模拟。
 - 动态值只走内联 `style`：卡片与泳道的坐标、泳道高度、状态色、骨架条宽度；其余属性一律落在类名里。
-- 客户端组件用 JSX（esbuild automatic runtime，`react/jsx-runtime` 由宿主提供）；新写的渲染块一律用 JSX，旧的手写 `h()` 逐步迁移，图标仍由 `svgIcon()` 组件渲染。
+- 客户端组件全部用 JSX（esbuild automatic runtime，`react/jsx-runtime` 由宿主提供）；不保留 `React.createElement` 别名，图标由 `svgIcon()` 组件渲染。
 - `client/index.jsx` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象；客户端由 `scripts/build.mjs`（esbuild）打包成 `dist/client.js`，文件名与路径变化不改变本节约定。
 
 ## 不做

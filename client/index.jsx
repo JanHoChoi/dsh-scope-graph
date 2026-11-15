@@ -1,7 +1,6 @@
 import React from 'react'
 import appCss from './app.css'
 
-const h = React.createElement
 
 const { useEffect, useRef, useState } = React
 
@@ -87,12 +86,23 @@ const ICON_PATHS = {
 
 /** Render a vendored lucide icon: 24×24 grid with 2px currentColor stroke. */
 function svgIcon(size, shapes) {
-  return h('svg', {
-    width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-    strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-  }, shapes.map((shape, index) => (typeof shape === 'string'
-    ? h('path', { key: index, d: shape })
-    : h(shape.type, { key: index, ...shape.attrs }))))
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {shapes.map((shape, index) => (typeof shape === 'string'
+        ? <path key={index} d={shape} />
+        : <shape.type key={index} {...shape.attrs} />))}
+    </svg>
+  )
 }
 
 const ICONS = {
@@ -496,14 +506,18 @@ function ScopeBoard(props) {
   }
 
   function scopeActionButton({ label, title, icon, danger, disabled, onClick }) {
-    return h('button', {
-      type: 'button',
-      className: cx('sg-icon-button', danger === true && 'is-danger'),
-      title,
-      'aria-label': label,
-      'aria-disabled': disabled === true ? 'true' : undefined,
-      onClick: disabled === true ? event => event.preventDefault() : onClick,
-    }, icon(13))
+    return (
+      <button
+        type="button"
+        className={cx('sg-icon-button', danger === true && 'is-danger')}
+        title={title}
+        aria-label={label}
+        aria-disabled={disabled === true ? 'true' : undefined}
+        onClick={disabled === true ? event => event.preventDefault() : onClick}
+      >
+        {icon(13)}
+      </button>
+    )
   }
 
   function startNewCard(dependencies = []) {
@@ -582,29 +596,33 @@ function ScopeBoard(props) {
   function noteRows(owner, notesDir) {
     const notes = owner?.notes ?? []
     if (notes.length === 0) return null
-    return h('div', { className: 'sg-note-list' },
-      notes.map((note, index) => {
-        if (typeof note === 'string') {
-          return h('div', { key: `s${index}`, className: 'sg-note-plain' }, note)
-        }
-        const file = typeof note?.file === 'string' ? note.file : ''
-        const label = typeof note?.summary === 'string' && note.summary !== '' ? note.summary : file
-        if (file === '') {
-          return h('div', { key: `f${index}`, className: 'sg-note-plain' }, label || '（空 note）')
-        }
-        return h('button', {
-          key: `f${index}`,
-          type: 'button',
-          className: 'sg-note-row',
-          onClick: () => openNote(notesDir, file),
-          title: `打开 ${file}`,
-        },
-        h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.quote(12)),
-        h('span', { className: 'sg-note-summary' }, label || file),
-        h('span', { className: 'sg-file-chip' }, file),
-        h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.chevronRight(12)),
-        )
-      }),
+    return (
+      <div className="sg-note-list">
+        {notes.map((note, index) => {
+          if (typeof note === 'string') {
+            return <div key={`s${index}`} className="sg-note-plain">{note}</div>
+          }
+          const file = typeof note?.file === 'string' ? note.file : ''
+          const label = typeof note?.summary === 'string' && note.summary !== '' ? note.summary : file
+          if (file === '') {
+            return <div key={`f${index}`} className="sg-note-plain">{label || '（空 note）'}</div>
+          }
+          return (
+            <button
+              key={`f${index}`}
+              type="button"
+              className="sg-note-row"
+              onClick={() => openNote(notesDir, file)}
+              title={`打开 ${file}`}
+            >
+              <span className="sg-muted-2 sg-no-shrink">{ICONS.quote(12)}</span>
+              <span className="sg-note-summary">{label || file}</span>
+              <span className="sg-file-chip">{file}</span>
+              <span className="sg-muted-2 sg-no-shrink">{ICONS.chevronRight(12)}</span>
+            </button>
+          )
+        })}
+      </div>
     )
   }
 
@@ -693,57 +711,63 @@ function ScopeBoard(props) {
     const errors = report.errors ?? []
     const warnings = report.warnings ?? []
     const items = [...errors.map(item => ({ ...item, level: 'error' })), ...warnings.map(item => ({ ...item, level: 'warn' }))]
-    return h('div', {
-      className: 'sg-doctor-banner',
-      style: {
-        border: '1px solid ' + muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 40),
-        background: muted(errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)', 8),
-      },
-    },
-    h('div', { className: 'sg-doctor-title' },
-      h('span', { style: { color: errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, ICONS.doctor(14)),
-      h('span', null, `${doctorView === 'scope' ? `doctor · 当前 scope${report.scopeId ? `（${report.scopeId}）` : ''}` : 'doctor · 全部'}：${errors.length} 个错误，${warnings.length} 个警告`),
-      h('span', { className: 'sg-spacer' }),
-      h('button', { type: 'button', className: 'sg-button sg-button-compact', onClick: () => setDoctorView('') }, '收起'),
-    ),
-    items.length === 0
-      ? h('div', { className: 'sg-hint' }, doctorView === 'scope' ? '当前 scope 没有发现问题。' : '没有发现问题。')
-      : items.map((item, index) => h('div', { key: index, className: 'sg-finding-row' },
-        h('span', { className: 'sg-no-shrink', style: { color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' } }, item.level === 'error' ? '错误' : '警告'),
-        item.file ? h('button', { type: 'button', className: 'sg-crumb-button sg-file-link', onClick: () => openRawFile(item.file), title: item.file }, item.file) : null,
-        h('span', { className: 'sg-muted' }, item.message),
-      )),
+    const tone = errors.length > 0 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)'
+    return (
+      <div
+        className="sg-doctor-banner"
+        style={{ border: `1px solid ${muted(tone, 40)}`, background: muted(tone, 8) }}
+      >
+        <div className="sg-doctor-title">
+          <span style={{ color: tone }}>{ICONS.doctor(14)}</span>
+          <span>{`${doctorView === 'scope' ? `doctor · 当前 scope${report.scopeId ? `（${report.scopeId}）` : ''}` : 'doctor · 全部'}：${errors.length} 个错误，${warnings.length} 个警告`}</span>
+          <span className="sg-spacer" />
+          <button type="button" className="sg-button sg-button-compact" onClick={() => setDoctorView('')}>收起</button>
+        </div>
+        {items.length === 0
+          ? <div className="sg-hint">{doctorView === 'scope' ? '当前 scope 没有发现问题。' : '没有发现问题。'}</div>
+          : items.map((item, index) => (
+            <div key={index} className="sg-finding-row">
+              <span
+                className="sg-no-shrink"
+                style={{ color: item.level === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-warn-primary)' }}
+              >
+                {item.level === 'error' ? '错误' : '警告'}
+              </span>
+              {item.file
+                ? <button type="button" className="sg-crumb-button sg-file-link" onClick={() => openRawFile(item.file)} title={item.file}>{item.file}</button>
+                : null}
+              <span className="sg-muted">{item.message}</span>
+            </div>
+          ))}
+      </div>
     )
   }
 
   function settledSection() {
     const settledCards = cards.filter(item => item.error === undefined && (item.state === 'done' || item.state === 'dropped'))
     if (settledCards.length === 0) return null
-    return h('div', { className: 'sg-section' },
-      h('button', {
-        type: 'button',
-        className: 'sg-settled-row',
-        onClick: () => setSettledOpen(value => !value),
-      },
-      h('span', { className: 'sg-muted-2' }, ICONS.check(12)),
-      h('span', { className: 'sg-grow sg-muted' }, `已完结 · ${settledCards.length}`),
-      h('span', { className: 'sg-hint' }, settledOpen ? '收起' : '展开'),
-      ),
-      settledOpen
-        ? h('div', { className: 'sg-stack' },
-          settledCards.map(item => h('button', {
-            key: item.id,
-            type: 'button',
-            className: 'sg-settled-row',
-            onClick: () => openCard(item.id),
-          },
-          statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-          h('span', { className: 'sg-grow sg-small-text' }, item.title || item.id),
-          h('span', { className: 'sg-dep-id' }, item.id),
-          h('span', { className: 'sg-hint' }, CARD_LABELS[item.state] || item.state),
-          )),
-        )
-        : null,
+    return (
+      <div className="sg-section">
+        <button type="button" className="sg-settled-row" onClick={() => setSettledOpen(value => !value)}>
+          <span className="sg-muted-2">{ICONS.check(12)}</span>
+          <span className="sg-grow sg-muted">{`已完结 · ${settledCards.length}`}</span>
+          <span className="sg-hint">{settledOpen ? '收起' : '展开'}</span>
+        </button>
+        {settledOpen
+          ? (
+            <div className="sg-stack">
+              {settledCards.map(item => (
+                <button key={item.id} type="button" className="sg-settled-row" onClick={() => openCard(item.id)}>
+                  {statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)')}
+                  <span className="sg-grow sg-small-text">{item.title || item.id}</span>
+                  <span className="sg-dep-id">{item.id}</span>
+                  <span className="sg-hint">{CARD_LABELS[item.state] || item.state}</span>
+                </button>
+              ))}
+            </div>
+          )
+          : null}
+      </div>
     )
   }
 
@@ -760,67 +784,80 @@ function ScopeBoard(props) {
     const archiveReason = current.state !== 'done' && current.state !== 'abandoned'
       ? `当前状态为「${stateLabel}」，不能归档`
       : `仍有 ${openCards} 张卡片未完结`
-    return h('div', { className: 'sg-header' },
-      h('div', { className: 'sg-header-row' },
-        h('span', { className: 'sg-scope-title' }, current.title || current.id),
-        current.archived === true
-          ? pill('archived', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })
-          : pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true }),
-        h('span', { className: 'sg-spacer' }),
-        scopeActionButton({
-          label: current.state === 'active' ? '暂停' : '恢复',
-          title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
-          icon: current.state === 'active' ? ICONS.pause : ICONS.play,
-          disabled: busy || !canChangeState,
-          onClick: () => call('scope_update', { scope: current.id, state: current.state === 'active' ? 'paused' : 'active' }),
-        }),
-        scopeActionButton({
-          label: '标记完成',
-          title: busy === true ? '操作进行中' : (canMarkDone ? '把 scope 状态设为 done' : `${blockedReason}，不能标记完成`),
-          icon: ICONS.check,
-          disabled: busy || !canMarkDone,
-          onClick: () => call('scope_update', { scope: current.id, state: 'done' }),
-        }),
-        scopeActionButton({
-          label: '放弃 scope',
-          title: busy === true ? '操作进行中' : (canAbandon ? '把 scope 状态设为 abandoned' : `${blockedReason}，不能放弃`),
-          icon: ICONS.trash,
-          disabled: busy || !canAbandon,
-          onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }),
-        }),
-        current.archived === true ? null : scopeActionButton({
-          label: '归档 scope',
-          title: busy === true ? '操作进行中' : (canArchive ? '把 scope 目录移到 archived/' : archiveReason),
-          icon: ICONS.archive,
-          disabled: busy || !canArchive,
-          onClick: archiveScope,
-        }),
-        current.archived === true ? scopeActionButton({
-          label: '删除 scope',
-          title: busy === true ? '操作进行中' : '永久删除该 scope 及其卡片与 notes',
-          icon: ICONS.trash,
-          danger: true,
-          disabled: busy,
-          onClick: removeScope,
-        }) : null,
-        h('button', {
-          type: 'button', className: 'sg-icon-button', title: '刷新', 'aria-label': '刷新',
-          onClick: () => setReloadKey(value => value + 1), disabled: busy,
-        }, ICONS.refresh(13)),
-        h('button', {
-          type: 'button', className: 'sg-icon-button', title: 'scope_doctor（当前 scope）', 'aria-label': 'scope_doctor（当前 scope）',
-          onClick: () => runDoctor('scope'),
-        }, ICONS.doctor(13)),
-      ),
-      current.goal ? h('div', { className: 'sg-goal' }, current.goal) : null,
-      h('div', { className: 'sg-meta-row' },
-        current.created ? metaText(formatDate(current.created)) : null,
-        metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`),
-        counts.review > 0 ? metaText(`${counts.review} 待确认`) : null,
-        metaText(`${counts.notes} 条 note`),
-        h('span', { className: 'sg-spacer' }),
-        h('button', { type: 'button', className: 'sg-button', onClick: startNote }, '写 note'),
-      ),
+    return (
+      <div className="sg-header">
+        <div className="sg-header-row">
+          <span className="sg-scope-title">{current.title || current.id}</span>
+          {current.archived === true
+            ? pill('archived', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })
+            : pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })}
+          <span className="sg-spacer" />
+          {scopeActionButton({
+            label: current.state === 'active' ? '暂停' : '恢复',
+            title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
+            icon: current.state === 'active' ? ICONS.pause : ICONS.play,
+            disabled: busy || !canChangeState,
+            onClick: () => call('scope_update', { scope: current.id, state: current.state === 'active' ? 'paused' : 'active' }),
+          })}
+          {scopeActionButton({
+            label: '标记完成',
+            title: busy === true ? '操作进行中' : (canMarkDone ? '把 scope 状态设为 done' : `${blockedReason}，不能标记完成`),
+            icon: ICONS.check,
+            disabled: busy || !canMarkDone,
+            onClick: () => call('scope_update', { scope: current.id, state: 'done' }),
+          })}
+          {scopeActionButton({
+            label: '放弃 scope',
+            title: busy === true ? '操作进行中' : (canAbandon ? '把 scope 状态设为 abandoned' : `${blockedReason}，不能放弃`),
+            icon: ICONS.trash,
+            disabled: busy || !canAbandon,
+            onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }),
+          })}
+          {current.archived === true ? null : scopeActionButton({
+            label: '归档 scope',
+            title: busy === true ? '操作进行中' : (canArchive ? '把 scope 目录移到 archived/' : archiveReason),
+            icon: ICONS.archive,
+            disabled: busy || !canArchive,
+            onClick: archiveScope,
+          })}
+          {current.archived === true ? scopeActionButton({
+            label: '删除 scope',
+            title: busy === true ? '操作进行中' : '永久删除该 scope 及其卡片与 notes',
+            icon: ICONS.trash,
+            danger: true,
+            disabled: busy,
+            onClick: removeScope,
+          }) : null}
+          <button
+            type="button"
+            className="sg-icon-button"
+            title="刷新"
+            aria-label="刷新"
+            onClick={() => setReloadKey(value => value + 1)}
+            disabled={busy}
+          >
+            {ICONS.refresh(13)}
+          </button>
+          <button
+            type="button"
+            className="sg-icon-button"
+            title="scope_doctor（当前 scope）"
+            aria-label="scope_doctor（当前 scope）"
+            onClick={() => runDoctor('scope')}
+          >
+            {ICONS.doctor(13)}
+          </button>
+        </div>
+        {current.goal ? <div className="sg-goal">{current.goal}</div> : null}
+        <div className="sg-meta-row">
+          {current.created ? metaText(formatDate(current.created)) : null}
+          {metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`)}
+          {counts.review > 0 ? metaText(`${counts.review} 待确认`) : null}
+          {metaText(`${counts.notes} 条 note`)}
+          <span className="sg-spacer" />
+          <button type="button" className="sg-button" onClick={startNote}>写 note</button>
+        </div>
+      </div>
     )
   }
 
@@ -1024,25 +1061,33 @@ function ScopeBoard(props) {
     )
   }
   function collapsedBar() {
-    return h('div', { className: 'sg-scope-bar' },
-      liveScopes.map(scope => h('button', {
-        key: scope.id,
-        type: 'button',
-        className: cx('sg-scope-chip', scope.id === current?.id && 'is-active'),
-        onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
-      },
-      statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
-      scope.title || scope.id,
-      )),
-      archivedScopes.length === 0 ? null : h('button', {
-        type: 'button',
-        className: 'sg-scope-chip',
-        onClick: () => { if (archivedScopes[0] !== undefined) { setSelectedScopeId(archivedScopes[0].id); setSelectedCardId(''); setView('board') } },
-      }, `已归档 ${archivedScopes.length}`),
-      h('button', { type: 'button', className: 'sg-scope-chip', onClick: startNewScope }, '＋ 新建 scope'),
-      h('span', { className: 'sg-spacer' }),
-      h('button', { type: 'button', className: 'sg-icon-button', title: '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
-      h('button', { type: 'button', className: 'sg-icon-button', title: 'scope_doctor（全量）', onClick: () => runDoctor('all') }, ICONS.doctor(13)),
+    return (
+      <div className="sg-scope-bar">
+        {liveScopes.map(scope => (
+          <button
+            key={scope.id}
+            type="button"
+            className={cx('sg-scope-chip', scope.id === current?.id && 'is-active')}
+            onClick={() => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') }}
+          >
+            {statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6)}
+            {scope.title || scope.id}
+          </button>
+        ))}
+        {archivedScopes.length === 0 ? null : (
+          <button
+            type="button"
+            className="sg-scope-chip"
+            onClick={() => { if (archivedScopes[0] !== undefined) { setSelectedScopeId(archivedScopes[0].id); setSelectedCardId(''); setView('board') } }}
+          >
+            {`已归档 ${archivedScopes.length}`}
+          </button>
+        )}
+        <button type="button" className="sg-scope-chip" onClick={startNewScope}>＋ 新建 scope</button>
+        <span className="sg-spacer" />
+        <button type="button" className="sg-icon-button" title="选择数据目录" onClick={chooseRoot}>{ICONS.folder(13)}</button>
+        <button type="button" className="sg-icon-button" title="scope_doctor（全量）" onClick={() => runDoctor('all')}>{ICONS.doctor(13)}</button>
+      </div>
     )
   }
 
