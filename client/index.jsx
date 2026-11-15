@@ -182,7 +182,7 @@ function CardActions({ cardId, onPredecessor, onSuccessor }) {
     handler(cardId)
   }
   return (
-    <div className="sg-card-actions">
+    <div className="sg-card-actions nodrag nopan">
       <button type="button" className="sg-card-action" title="新建前置卡片" onClick={stop(onPredecessor)}>
         {ICONS.plus(10)}
         <span>前置</span>

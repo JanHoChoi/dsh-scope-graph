@@ -1066,3 +1066,9 @@
 .sg-flow-card .sg-card { position: relative; }
 .sg-flow-handle { width: 6px; height: 6px; border: 0; background: var(--sg-line-2); }
 .sg-flow-host .react-flow__edge-path { transition: stroke 120ms ease; }
+
+/* React Flow 节点：hover 只做阴影不做位移，避免指针在 1px 边界抖动；操作条只在节点悬停时出现。 */
+.sg-flow-card .sg-card:hover { transform: none; }
+.sg-flow-card:hover .sg-card-actions,
+.sg-flow-card:focus-within .sg-card-actions { opacity: 1; pointer-events: auto; }
+.sg-flow-card .sg-card-actions { position: relative; z-index: 2; }
