@@ -278,19 +278,6 @@
   color: var(--sg-ink-3);
 }
 
-.sg-graph-scroll {\n  overflow-x: auto;\n  overflow-y: hidden;\n}
-
-.sg-graph-canvas {
-  position: relative;
-}
-
-.sg-edge-layer {
-  position: absolute;
-  left: 0px;
-  top: 0px;
-  pointer-events: none;
-}
-
 .sg-card {
   position: absolute;
   display: flex;
@@ -956,11 +943,6 @@
 }
 
 /* 卡片图：无列 DAG、悬停前置/后置入口、状态分组视图。 */
-.sg-card-wrap {
-  position: absolute;
-  width: 170px;
-}
-
 .sg-card-wrap-static {
   position: relative;
   width: 100%;
@@ -1074,3 +1056,13 @@
 .sg-card.is-settled { opacity: 0.55; }
 .sg-card.is-settled:hover { opacity: 1; }
 .sg-card.is-settled .sg-card-title { color: var(--sg-ink-2); }
+
+/* DAG 画布：React Flow 容器与自定义节点。 */
+.sg-flow-host { height: 440px; }
+.sg-flow-host .react-flow { background: transparent; }
+.sg-flow-host .react-flow__node { box-shadow: none; }
+.sg-flow-host .react-flow__attribution { display: none; }
+.sg-flow-card { position: relative; width: 170px; }
+.sg-flow-card .sg-card { position: relative; }
+.sg-flow-handle { width: 6px; height: 6px; border: 0; background: var(--sg-line-2); }
+.sg-flow-host .react-flow__edge-path { transition: stroke 120ms ease; }

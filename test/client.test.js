@@ -25,18 +25,31 @@ async function applyPlugin() {
   const loaded = await loadClientModule()
   const reactStub = {
     createElement: () => ({}),
+    createContext: () => ({ Provider: 'Provider', Consumer: 'Consumer' }),
+    useContext: () => ({}),
     useEffect: () => {},
+    useLayoutEffect: () => {},
+    useImperativeHandle: () => {},
+    useMemo: callback => callback(),
+    useCallback: callback => callback,
+    useReducer: reducer => [undefined, () => {}],
     useRef: () => ({ current: null }),
     useState: () => [null, () => {}],
+    forwardRef: render => render,
+    memo: component => component,
   }
   const jsxRuntimeStub = {
     Fragment: 'fragment',
     jsx: () => ({}),
     jsxs: () => ({}),
   }
+  const reactDomStub = { createPortal: () => null, flushSync: callback => callback(), version: '18.0.0' }
+  const reactDomClientStub = { createRoot: () => ({ render: () => {}, unmount: () => {} }) }
   const plugin = loaded.factory(name => {
     if (name === 'react') return reactStub
     if (name === 'react/jsx-runtime') return jsxRuntimeStub
+    if (name === 'react-dom') return reactDomStub
+    if (name === 'react-dom/client') return reactDomClientStub
     throw new Error(`unexpected module: ${name}`)
   })
   const registrations = []

@@ -1,6 +1,8 @@
 import React from 'react'
+import flowCss from '@xyflow/react/dist/style.css'
+import { Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { groupCards, withDependency } from './graph.js'
+import { groupCards, layoutCards, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -166,77 +168,6 @@ function countCards(scope) {
   }
 }
 
-function layoutGraph(cards) {
-  const byId = new Map(cards.map(card => [card.id, card]))
-  const memo = new Map()
-  const levelOf = (id, seen) => {
-    if (memo.has(id)) return memo.get(id)
-    if (seen.has(id)) return 0
-    seen.add(id)
-    const card = byId.get(id)
-    if (card === undefined) return 0
-    const deps = (card['depends-on'] ?? []).filter(dep => byId.has(dep))
-    const level = deps.length === 0 ? 0 : Math.max(...deps.map(dep => levelOf(dep, new Set(seen)))) + 1
-    memo.set(id, level)
-    return level
-  }
-  const groups = new Map()
-  for (const card of cards) {
-    const level = levelOf(card.id, new Set())
-    if (!groups.has(level)) groups.set(level, [])
-    groups.get(level).push(card)
-  }
-  const levels = [...groups.keys()].sort((left, right) => left - right)
-  if (levels.length === 0) return { width: 0, height: 0, lanes: [], placements: [], edges: [] }
-  const rows = Math.max(...levels.map(level => groups.get(level).length))
-  const cardsHeight = rows * CARD.height + Math.max(0, rows - 1) * CARD.cardGap
-  const lastLaneCards = groups.get(levels[levels.length - 1]).length
-  const lastLaneHeight = CARD.pad + CARD.head + lastLaneCards * CARD.height
-    + Math.max(0, lastLaneCards - 1) * CARD.cardGap + CARD.cardGap + CARD.tile + CARD.pad
-  const height = Math.max(
-    CARD.minHeight,
-    CARD.pad + CARD.head + cardsHeight + CARD.pad,
-    CARD.pad + CARD.head + cardsHeight + CARD.cardGap + CARD.tile + CARD.pad,
-    lastLaneHeight,
-  )
-  const width = levels.length * CARD.lane + Math.max(0, levels.length - 1) * CARD.laneGap
-  const placements = []
-  const lanes = []
-  for (const level of levels) {
-    const items = groups.get(level)
-    const laneX = level * (CARD.lane + CARD.laneGap)
-    lanes.push({ level, x: laneX, count: items.length })
-    items.forEach((card, index) => {
-      placements.push({
-        card,
-        level,
-        x: laneX + CARD.pad,
-        y: CARD.pad + CARD.head + index * (CARD.height + CARD.cardGap),
-      })
-    })
-  }
-  const positionById = new Map(placements.map(placement => [placement.card.id, placement]))
-  const edges = []
-  for (const placement of placements) {
-    for (const dep of placement.card['depends-on'] ?? []) {
-      const source = positionById.get(dep)
-      if (source === undefined) continue
-      const x1 = source.x + CARD.width
-      const y1 = source.y + CARD.height / 2
-      const x2 = placement.x
-      const y2 = placement.y + CARD.height / 2
-      const bend = Math.max(23, (x2 - x1) / 2)
-      edges.push({
-        key: `${dep}->${placement.card.id}`,
-        source: dep,
-        target: placement.card.id,
-        d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
-      })
-    }
-  }
-  return { width, height, lanes, placements, edges }
-}
-
 const STATUS_COLORS = {
   ready: 'var(--dsw-alias-state-success-primary)',
   doing: 'var(--dsw-alias-state-business-primary)',
@@ -264,20 +195,16 @@ function CardActions({ cardId, onPredecessor, onSuccessor }) {
   )
 }
 
-function CardNode({ placement, selected, settled, onOpen, onHover, onFocusChange, onPredecessor, onSuccessor }) {
-  const card = placement.card
+function FlowCard({ data }) {
+  const { card, settled, selected, onOpen, onHover, onPredecessor, onSuccessor } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
   const tooltip = typeof card.goal === 'string' && card.goal !== '' && card.goal !== card.title
     ? `${title}\n${card.goal}`
     : title
   return (
-    <div
-      className="sg-card-wrap"
-      style={{ left: placement.x, top: placement.y }}
-      onMouseEnter={() => onHover(card.id)}
-      onMouseLeave={() => onHover('')}
-    >
+    <div className="sg-flow-card" onMouseEnter={() => onHover(card.id)} onMouseLeave={() => onHover('')}>
+      <Handle type="target" position={Position.Left} className="sg-flow-handle" />
       <div
         className={cx('sg-card', selected && 'is-selected', settled && 'is-settled')}
         role="button"
@@ -285,8 +212,6 @@ function CardNode({ placement, selected, settled, onOpen, onHover, onFocusChange
         aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
         title={tooltip}
         onClick={() => onOpen(card.id)}
-        onFocus={() => onFocusChange(card.id)}
-        onBlur={() => onFocusChange('')}
         onKeyDown={event => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
@@ -302,9 +227,12 @@ function CardNode({ placement, selected, settled, onOpen, onHover, onFocusChange
         {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
       </div>
       {settled ? null : <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />}
+      <Handle type="source" position={Position.Right} className="sg-flow-handle" />
     </div>
   )
 }
+
+const NODE_TYPES = { sgCard: FlowCard }
 
 /** 左侧栏条目图标：宿主按面板列表的尺寸渲染。 */
 function PanelIcon(props) {
@@ -320,6 +248,7 @@ function ScopeBoard(props) {
   const [hoveredCardId, setHoveredCardId] = useState('')
   const [focusedCardId, setFocusedCardId] = useState('')
   const [graphView, setGraphView] = useState(rememberedGraphView)
+  const [nodePositions, setNodePositions] = useState({})
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [doctorReports, setDoctorReports] = useState({})
@@ -408,6 +337,13 @@ function ScopeBoard(props) {
   const cards = current?.cards ?? []
   const card = cards.find(item => item.id === selectedCardId)
   const collapsed = width > 0 && width < DUAL_PANE_MIN
+  const flowSignature = (current?.cards ?? [])
+    .map(card => `${card.id}:${card.state}:${(card['depends-on'] ?? []).join('|')}`)
+    .join(',')
+
+  useEffect(() => {
+    setNodePositions({})
+  }, [current?.id, flowSignature])
 
   async function call(action, payload) {
     setBusy(true)
@@ -689,43 +625,61 @@ function ScopeBoard(props) {
         </div>
       )
     }
-    const layout = layoutGraph(allCards)
+    const layout = layoutCards(allCards)
     const highlight = hoveredCardId || selectedCardId || focusedCardId
+    const nodes = allCards.map(card => ({
+      id: card.id,
+      type: 'sgCard',
+      draggable: true,
+      position: nodePositions[card.id] ?? layout.get(card.id) ?? { x: 0, y: 0 },
+      data: {
+        card,
+        settled: card.state === 'done' || card.state === 'dropped',
+        selected: card.id === selectedCardId,
+        onOpen: openCard,
+        onHover: setHoveredCardId,
+        onPredecessor: cardId => openNewCard('predecessor', cardId),
+        onSuccessor: cardId => openNewCard('successor', cardId),
+      },
+    }))
+    const edges = []
+    for (const card of allCards) {
+      for (const dep of card['depends-on'] ?? []) {
+        if (!allCards.some(item => item.id === dep)) continue
+        const active = highlight !== '' && (dep === highlight || card.id === highlight)
+        edges.push({
+          id: `${dep}->${card.id}`,
+          source: dep,
+          target: card.id,
+          type: 'smoothstep',
+          style: {
+            stroke: active ? ACCENT : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
+            strokeWidth: active ? 1.5 : 1,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 14,
+            height: 14,
+            color: active ? ACCENT : 'var(--dsw-alias-label-tertiary)',
+          },
+        })
+      }
+    }
     return (
-      <div className="sg-graph-scroll">
-        <div className="sg-graph-canvas" style={{ width: layout.width, height: layout.height + 30 }}>
-          <svg
-            className="sg-edge-layer"
-            width={layout.width}
-            height={layout.height}
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-          >
-            {layout.edges.map(edge => (
-              <path
-                key={edge.key}
-                d={edge.d}
-                fill="none"
-                stroke={highlight !== '' && (edge.source === highlight || edge.target === highlight)
-                  ? ACCENT
-                  : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent')}
-                strokeWidth={highlight !== '' && (edge.source === highlight || edge.target === highlight) ? 1.5 : 1}
-              />
-            ))}
-          </svg>
-          {layout.placements.map(placement => (
-            <CardNode
-              key={placement.card.id}
-              placement={placement}
-              selected={placement.card.id === selectedCardId}
-              settled={placement.card.state === 'done' || placement.card.state === 'dropped'}
-              onOpen={openCard}
-              onHover={setHoveredCardId}
-              onFocusChange={setFocusedCardId}
-              onPredecessor={cardId => openNewCard('predecessor', cardId)}
-              onSuccessor={cardId => openNewCard('successor', cardId)}
-            />
-          ))}
-        </div>
+      <div className="sg-flow-host">
+        <ReactFlow
+          key={`${current.id}:${flowSignature}`}
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          fitView
+          fitViewOptions={{ padding: 0.2 }}
+          minZoom={0.4}
+          maxZoom={1.6}
+          nodesConnectable={false}
+          onNodeDragStop={(event, node) => setNodePositions(previous => ({ ...previous, [node.id]: node.position }))}
+          proOptions={{ hideAttribution: true }}
+        />
       </div>
     )
   }
@@ -1514,7 +1468,7 @@ function injectStyles() {
   const element = document.createElement('style')
   element.id = STYLE_ID
   element.dataset.scopeGraph = ''
-  element.textContent = appCss
+  element.textContent = `${flowCss}\n${appCss}`
   document.head.append(element)
   return () => element.remove()
 }

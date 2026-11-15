@@ -35,3 +35,13 @@ test('adding a dependency keeps order and does not duplicate', () => {
   assert.deepEqual(withDependency(['a', 'b'], 'a'), ['a', 'b'])
   assert.deepEqual(withDependency(undefined, 'x'), ['x'])
 })
+
+import { layoutCards } from '../client/graph.js'
+
+test('dagre lays successors to the right of their predecessors', () => {
+  const cards = [card('a', 'todo'), card('b', 'todo', ['a']), card('c', 'todo')]
+  const positions = layoutCards(cards)
+  assert.ok(positions.get('b').x > positions.get('a').x)
+  assert.equal(positions.get('a').x, positions.get('c').x)
+})
+

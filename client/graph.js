@@ -1,3 +1,5 @@
+import dagre from '@dagrejs/dagre'
+
 /** 按依赖派生状态把活跃卡片分成三组：可开始、进行中、等待前置。 */
 export function groupCards(cards) {
   const active = cards.filter(card => card.state === 'todo' || card.state === 'doing' || card.state === 'review')
@@ -21,4 +23,36 @@ export function groupCards(cards) {
 export function withDependency(dependsOn, id) {
   const current = dependsOn ?? []
   return current.includes(id) ? current : [...current, id]
+}
+
+export const NODE_SIZE = { width: 170, height: 118 }
+
+/**
+ * 用 dagre 计算卡片坐标：rankdir LR，返回 id → 左上角坐标。
+ * @param cards - 参与布局的卡片（含 done / dropped）。
+ * @param options - nodesep / ranksep 覆盖。
+ */
+export function layoutCards(cards, options = {}) {
+  const graph = new dagre.graphlib.Graph()
+  graph.setDefaultEdgeLabel(() => ({}))
+  graph.setGraph({
+    rankdir: options.rankdir ?? 'LR',
+    nodesep: options.nodesep ?? 32,
+    ranksep: options.ranksep ?? 46,
+    marginx: 9,
+    marginy: 9,
+  })
+  for (const card of cards) graph.setNode(card.id, { width: NODE_SIZE.width, height: NODE_SIZE.height })
+  for (const card of cards) {
+    for (const dep of card['depends-on'] ?? []) {
+      if (graph.hasNode(dep)) graph.setEdge(dep, card.id)
+    }
+  }
+  dagre.layout(graph)
+  const positions = new Map()
+  for (const card of cards) {
+    const node = graph.node(card.id)
+    positions.set(card.id, { x: node.x - NODE_SIZE.width / 2, y: node.y - NODE_SIZE.height / 2 })
+  }
+  return positions
 }
