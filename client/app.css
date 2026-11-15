@@ -278,12 +278,7 @@
   color: var(--sg-ink-3);
 }
 
-.sg-graph-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  border: 1px solid var(--sg-line);
-  border-radius: 8px;
-}
+.sg-graph-scroll {\n  overflow-x: auto;\n  overflow-y: hidden;\n}
 
 .sg-graph-canvas {
   position: relative;
