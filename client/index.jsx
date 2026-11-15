@@ -124,6 +124,7 @@ const ICONS = {
   chevronDown: size => svgIcon(size, ICON_PATHS['chevron-down']),
   quote: size => svgIcon(size, ICON_PATHS['text-align-start']),
   check: size => svgIcon(size, ICON_PATHS.check),
+  clipboard: size => svgIcon(size, ICON_PATHS.clipboard),
   trash: size => svgIcon(size, ICON_PATHS.trash),
   archive: size => svgIcon(size, ICON_PATHS.archive),
   pause: size => svgIcon(size, ICON_PATHS.pause),
