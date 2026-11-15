@@ -296,7 +296,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - DSH 0.2.2-rc.1 及以上的 web 与 desktop profile。
 - `slots` 是必需的客户端服务；插件不依赖 better-sidebar。
 - 纯本地运行，不联网，不存凭据。
-- 运行时依赖仅 `yaml` 解析库；Host 半以普通 JavaScript 交付，无需构建；客户端源码在 `client/`，用 esbuild 打成单个 `dist/client.js`（`react` 由宿主提供，构建脚本为 `scripts/build.mjs`）。
+- 运行时依赖仅 `yaml` 解析库；Host 半以普通 JavaScript 交付，无需构建；客户端源码在 `client/`（ES Module + JSX），用 esbuild 的 automatic runtime 打成单个 `dist/client.js`（`react` 与 `react/jsx-runtime` 由宿主提供，构建脚本为 `scripts/build.mjs`）。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
 - 卸载插件后，root 下的文件保持可读；插件不删除用户数据。
 - 1000 张卡片以内，列表、依赖视图与 `scope_doctor` 保持可用。

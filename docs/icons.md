@@ -1,13 +1,13 @@
 # 图标资源
 
-`client/index.js` 的图标全部是 vendored 的 lucide 图标，不引入 npm 图标依赖；图标数据随客户端源码由 esbuild 打包进 `dist/client.js`。
+`client/index.jsx` 的图标全部是 vendored 的 lucide 图标，不引入 npm 图标依赖；图标数据随客户端源码由 esbuild 打包进 `dist/client.js`。
 
 ## 来源
 
 - 项目：lucide（<https://lucide.dev>），仓库 <https://github.com/lucide-icons/lucide>。
 - 快照：提交 `c55aab36b553a7de50a0050e7042fd7b2d64664e`（2026-11-12，`main` 分支）。
 - 上游尚未发布带语义版本号的包，`packages/lucide/package.json` 的版本仍是 `0.0.1` 占位，因此用快照提交号标识版本。
-- 图标由 path 字符串与 rect 形状组成，存放在 `client/index.js` 的 `ICON_PATHS`，由 `svgIcon()` 渲染。
+- 图标由 path 字符串与 rect 形状组成，存放在 `client/index.jsx` 的 `ICON_PATHS`，由 `svgIcon()` 渲染。
 
 ## 渲染约定
 

@@ -147,7 +147,9 @@
 ## 动效与可访问性
 
 - 只做 120ms 的 `ease` 过渡：悬停底色、边框与选中描边。列表渲染、刷新、加载、视图切换不做动画。
-- 尊重系统“减少动态效果”设置：`client/app.css` 里用 `@media (prefers-reduced-motion: reduce)` 把过渡时长设为 0，不改变任何布局，也不依赖 JS 判断。
+- 交互反馈：卡片 hover 上移 1px 并加一层基于 `--sg-ink` 的柔和阴影，选中时改用强调色描边加同色光晕；按钮、图标按钮、左栏条目、note 行、doctor 卡片 hover 时染 `--sg-hover` 并加深边框；文字型按钮 hover 加下划线。
+- 入场动效：弹窗遮罩 120ms 淡入、面板 140ms 上移 4px 淡入；加载骨架用一条 1.4s 循环的高光扫过（`sg-shimmer`），不用“加载中…”文本。
+- 尊重系统“减少动态效果”设置：`client/app.css` 里用 `@media (prefers-reduced-motion: reduce)` 关掉上面全部过渡、位移与动画，不改变任何布局，也不依赖 JS 判断。
 - 没有纯颜色编码的信息；状态点旁边必须有文字。
 - 键盘：卡片可聚焦，聚焦时用 2px `state-business-primary` 轮廓（`:focus-visible`）；按钮沿用宿主默认聚焦样式；Enter 与空格触发主要动作；Esc 关闭对话框与状态选择器。
 - 加载用 `bg-skeleton` 的占位块，不用“加载中…”文本；空态、错误态在 polish-states 里定稿。
@@ -168,7 +170,8 @@
 - 间距只用上表刻度，不加任意值。
 - 保持一份样式表：`client/app.css` 由 esbuild 以字符串打进 bundle，插件激活时注入单个 `<style data-scope-graph>`；hover、focus-visible、禁用态用 CSS 伪类，不再用 React 状态模拟。
 - 动态值只走内联 `style`：卡片与泳道的坐标、泳道高度、状态色、骨架条宽度；其余属性一律落在类名里。
-- `client/index.js` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象；客户端由 `scripts/build.mjs`（esbuild）打包成 `dist/client.js`，文件名与路径变化不改变本节约定。
+- 客户端组件用 JSX（esbuild automatic runtime，`react/jsx-runtime` 由宿主提供）；新写的渲染块一律用 JSX，旧的手写 `h()` 逐步迁移，图标仍由 `svgIcon()` 组件渲染。
+- `client/index.jsx` 用 `CARD` 常量承载卡片与泳道尺寸（`width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 10, pad: 9, head: 22, tile: 88, minHeight: 200`），`DUAL_PANE_MIN = 880` 承载响应式断点，字号与颜色从本文件的取值直接落到样式对象；客户端由 `scripts/build.mjs`（esbuild）打包成 `dist/client.js`，文件名与路径变化不改变本节约定。
 
 ## 不做
 

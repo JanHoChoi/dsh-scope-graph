@@ -10,7 +10,7 @@ const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 export function clientOptions(options = {}) {
   const { outfile = join(root, 'dist', 'client.js'), minify = true } = options
   return {
-    entryPoints: [join(root, 'client', 'index.js')],
+    entryPoints: [join(root, 'client', 'index.jsx')],
     outfile,
     bundle: true,
     format: 'cjs',

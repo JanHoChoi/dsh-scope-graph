@@ -29,8 +29,14 @@ async function applyPlugin() {
     useRef: () => ({ current: null }),
     useState: () => [null, () => {}],
   }
+  const jsxRuntimeStub = {
+    Fragment: 'fragment',
+    jsx: () => ({}),
+    jsxs: () => ({}),
+  }
   const plugin = loaded.factory(name => {
     if (name === 'react') return reactStub
+    if (name === 'react/jsx-runtime') return jsxRuntimeStub
     throw new Error(`unexpected module: ${name}`)
   })
   const registrations = []

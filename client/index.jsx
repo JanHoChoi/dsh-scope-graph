@@ -115,29 +115,28 @@ const ICONS = {
 
 function pill(text, color, options = {}) {
   const solid = options.solid === true
-  return h('span', {
-    className: 'sg-pill',
-    style: {
-      color,
-      border: `1px solid ${muted(color, solid ? 40 : 55)}`,
-      background: solid ? muted(color, 14) : 'transparent',
-    },
-    title: options.title,
-  },
-    options.dot === true ? h('span', { className: 'sg-pill-dot', style: { background: color } }) : null,
-    text,
+  return (
+    <span
+      className="sg-pill"
+      style={{
+        color,
+        border: `1px solid ${muted(color, solid ? 40 : 55)}`,
+        background: solid ? muted(color, 14) : 'transparent',
+      }}
+      title={options.title}
+    >
+      {options.dot === true ? <span className="sg-pill-dot" style={{ background: color }} /> : null}
+      {text}
+    </span>
   )
 }
 
 function statusDot(color, size = 5) {
-  return h('span', {
-    className: 'sg-tiny-dot',
-    style: { width: size, height: size, borderRadius: size, background: color },
-  })
+  return <span className="sg-tiny-dot" style={{ width: size, height: size, borderRadius: size, background: color }} />
 }
 
 function metaText(children) {
-  return h('span', { className: 'sg-meta' }, children)
+  return <span className="sg-meta">{children}</span>
 }
 
 function formatDate(value) {
@@ -234,31 +233,33 @@ function CardNode({ placement, selected, onOpen, onHover, onFocusChange }) {
   const tooltip = typeof card.goal === 'string' && card.goal !== '' && card.goal !== card.title
     ? `${title}\n${card.goal}`
     : title
-  return h('div', {
-    className: cx('sg-card', selected && 'is-selected'),
-    style: { left: placement.x, top: placement.y },
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': `${card.id}，${CARD_LABELS[card.state] || card.state}`,
-    title: tooltip,
-    onClick: () => onOpen(card.id),
-    onMouseEnter: () => onHover(card.id),
-    onMouseLeave: () => onHover(''),
-    onFocus: () => onFocusChange(card.id),
-    onBlur: () => onFocusChange(''),
-    onKeyDown: event => {
-      if (event.key !== 'Enter' && event.key !== ' ') return
-      event.preventDefault()
-      onOpen(card.id)
-    },
-  },
-  h('div', { className: 'sg-card-top' },
-    h('span', { className: 'sg-card-id' }, card.id),
-    statusDot(color, 5),
-    h('span', { className: 'sg-card-state', style: { color } }, CARD_LABELS[card.state] || card.state),
-  ),
-  h('div', { className: 'sg-card-title' }, title),
-  card.goal ? h('div', { className: 'sg-card-goal' }, card.goal) : null,
+  return (
+    <div
+      className={cx('sg-card', selected && 'is-selected')}
+      style={{ left: placement.x, top: placement.y }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
+      title={tooltip}
+      onClick={() => onOpen(card.id)}
+      onMouseEnter={() => onHover(card.id)}
+      onMouseLeave={() => onHover('')}
+      onFocus={() => onFocusChange(card.id)}
+      onBlur={() => onFocusChange('')}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        onOpen(card.id)
+      }}
+    >
+      <div className="sg-card-top">
+        <span className="sg-card-id">{card.id}</span>
+        {statusDot(color, 5)}
+        <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
+      </div>
+      <div className="sg-card-title">{title}</div>
+      {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
+    </div>
   )
 }
 
@@ -610,9 +611,11 @@ function ScopeBoard(props) {
   function graphView() {
     const activeCards = cards.filter(item => item.error === undefined && (item.state === 'todo' || item.state === 'doing' || item.state === 'review'))
     if (activeCards.length === 0) {
-      return h('div', { className: 'sg-empty-box' },
-        h('span', null, '这个 scope 还没有活跃卡片。'),
-        h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: () => startNewCard() }, '新建卡片'),
+      return (
+        <div className="sg-empty-box">
+          <span>这个 scope 还没有活跃卡片。</span>
+          <button type="button" className="sg-button sg-button-primary" onClick={() => startNewCard()}>新建卡片</button>
+        </div>
       )
     }
     const layout = layoutGraph(activeCards)
@@ -620,55 +623,67 @@ function ScopeBoard(props) {
     const lastLaneCards = layout.placements.filter(placement => placement.level === lastLane.level).map(placement => placement.card.id)
     const tileY = CARD.pad + CARD.head + lastLaneCards.length * CARD.height + lastLaneCards.length * CARD.cardGap
     const highlight = hoveredCardId || selectedCardId || focusedCardId
-    return h('div', { className: 'sg-graph-scroll' },
-      h('div', { className: 'sg-graph-canvas', style: { width: layout.width, height: layout.height } },
-        layout.lanes.map(lane => h('div', {
-          key: `lane-${lane.level}`,
-          className: 'sg-lane',
-          style: { left: lane.x, width: CARD.lane, height: layout.height },
-        })),
-        h('svg', {
-          className: 'sg-edge-layer',
-          width: layout.width,
-          height: layout.height,
-          viewBox: `0 0 ${layout.width} ${layout.height}`,
-        }, layout.edges.map(edge => h('path', {
-          key: edge.key,
-          d: edge.d,
-          fill: 'none',
-          stroke: highlight !== '' && (edge.source === highlight || edge.target === highlight)
-            ? ACCENT
-            : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
-          strokeWidth: highlight !== '' && (edge.source === highlight || edge.target === highlight) ? 1.5 : 1,
-        }))),
-        layout.lanes.map(lane => h('div', {
-          key: `head-${lane.level}`,
-          className: 'sg-lane-head',
-          style: { left: lane.x + CARD.pad },
-        },
-        h('span', { className: 'sg-bold' }, `第 ${lane.level + 1} 层`),
-        h('span', { className: 'sg-lane-head-count' }, `${lane.count} 张`),
-        )),
-        layout.placements.map(placement => h(CardNode, {
-          key: placement.card.id,
-          placement,
-          selected: placement.card.id === selectedCardId,
-          onOpen: openCard,
-          onHover: setHoveredCardId,
-          onFocusChange: setFocusedCardId,
-        })),
-        h('button', {
-          type: 'button',
-          className: 'sg-add-tile',
-          style: { left: lastLane.x + CARD.pad, top: tileY },
-          onClick: () => startNewCard(lastLaneCards),
-          title: '新建下游卡片，自动带上 depends-on',
-        },
-        h('span', { className: 'sg-muted-2' }, ICONS.plus(14)),
-        h('span', { className: 'sg-note-sub' }, '新建下游卡片'),
-        h('span', { className: 'sg-hint' }, '自动补 depends-on'),
-        ),
-      ),
+    return (
+      <div className="sg-graph-scroll">
+        <div className="sg-graph-canvas" style={{ width: layout.width, height: layout.height }}>
+          {layout.lanes.map(lane => (
+            <div
+              key={`lane-${lane.level}`}
+              className="sg-lane"
+              style={{ left: lane.x, width: CARD.lane, height: layout.height }}
+            />
+          ))}
+          <svg
+            className="sg-edge-layer"
+            width={layout.width}
+            height={layout.height}
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+          >
+            {layout.edges.map(edge => (
+              <path
+                key={edge.key}
+                d={edge.d}
+                fill="none"
+                stroke={highlight !== '' && (edge.source === highlight || edge.target === highlight)
+                  ? ACCENT
+                  : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent')}
+                strokeWidth={highlight !== '' && (edge.source === highlight || edge.target === highlight) ? 1.5 : 1}
+              />
+            ))}
+          </svg>
+          {layout.lanes.map(lane => (
+            <div
+              key={`head-${lane.level}`}
+              className="sg-lane-head"
+              style={{ left: lane.x + CARD.pad }}
+            >
+              <span className="sg-bold">{`第 ${lane.level + 1} 层`}</span>
+              <span className="sg-lane-head-count">{`${lane.count} 张`}</span>
+            </div>
+          ))}
+          {layout.placements.map(placement => (
+            <CardNode
+              key={placement.card.id}
+              placement={placement}
+              selected={placement.card.id === selectedCardId}
+              onOpen={openCard}
+              onHover={setHoveredCardId}
+              onFocusChange={setFocusedCardId}
+            />
+          ))}
+          <button
+            type="button"
+            className="sg-add-tile"
+            style={{ left: lastLane.x + CARD.pad, top: tileY }}
+            onClick={() => startNewCard(lastLaneCards)}
+            title="新建下游卡片，自动带上 depends-on"
+          >
+            <span className="sg-muted-2">{ICONS.plus(14)}</span>
+            <span className="sg-note-sub">新建下游卡片</span>
+            <span className="sg-hint">自动补 depends-on</span>
+          </button>
+        </div>
+      </div>
     )
   }
 
@@ -827,166 +842,186 @@ function ScopeBoard(props) {
       : `仍有 ${blockedDownstream.length} 张下游未完成，不能丢弃`
     const depRow = (item) => {
       const expanded = expandedDepId === item.id
-      return h('div', { key: item.id, className: 'sg-dep-section' },
-        h('button', {
-          type: 'button',
-          className: 'sg-dep-toggle',
-          onClick: () => setExpandedDepId(expanded ? '' : item.id),
-          'aria-expanded': expanded,
-        },
-          statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)'),
-          h('span', { className: 'sg-grow' },
-            h('span', { className: 'sg-dep-name' }, item.title || item.id)),
-          h('span', { className: 'sg-dep-id' }, item.id),
-          h('span', { className: 'sg-hint' }, CARD_LABELS[item.state] || item.state),
-          h('span', { className: 'sg-muted-2 sg-no-shrink' }, expanded ? ICONS.chevronDown(10) : ICONS.chevronRight(10)),
-        ),
-        expanded ? h('div', { className: 'sg-dep-body' },
-          h('div', { className: 'sg-hint' }, '目标'),
-          h('div', { className: 'sg-dep-goal' }, item.goal || '未填写'),
-          h('div', { className: 'sg-row-tight' },
-            h('span', { className: 'sg-hint' }, `验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`),
-            h('span', { className: 'sg-spacer' }),
-            h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-accent', onClick: () => openCard(item.id) },
-              '打开详情', ICONS.chevronRight(10)),
-          ),
-        ) : null,
+      return (
+        <div key={item.id} className="sg-dep-section">
+          <button
+            type="button"
+            className="sg-dep-toggle"
+            onClick={() => setExpandedDepId(expanded ? '' : item.id)}
+            aria-expanded={expanded}
+          >
+            {statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)')}
+            <span className="sg-grow">
+              <span className="sg-dep-name">{item.title || item.id}</span>
+            </span>
+            <span className="sg-dep-id">{item.id}</span>
+            <span className="sg-hint">{CARD_LABELS[item.state] || item.state}</span>
+            <span className="sg-muted-2 sg-no-shrink">{expanded ? ICONS.chevronDown(10) : ICONS.chevronRight(10)}</span>
+          </button>
+          {expanded ? (
+            <div className="sg-dep-body">
+              <div className="sg-hint">目标</div>
+              <div className="sg-dep-goal">{item.goal || '未填写'}</div>
+              <div className="sg-row-tight">
+                <span className="sg-hint">{`验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`}</span>
+                <span className="sg-spacer" />
+                <button type="button" className="sg-crumb-button sg-crumb-accent" onClick={() => openCard(item.id)}>
+                  打开详情{ICONS.chevronRight(10)}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       )
     }
-    return [
-      h('div', { key: 'top', className: 'sg-detail-top' },
-        h('div', { className: 'sg-breadcrumb' },
-          h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-inline', onClick: backToBoard },
-            h('span', { className: 'sg-inline' }, ICONS.back(12)),
-            h('span', null, `${current.title || current.id} / 卡片图`),
-          ),
-          h('span', null, '/'),
-          h('span', null, '卡片详情'),
-        ),
-        h('div', { className: 'sg-detail-title-row' },
-          h('span', { className: 'sg-detail-title' }, cardItem.title || cardItem.id),
-          h('span', { className: 'sg-state-line', style: { color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' } },
-            statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6),
-            cardStateLabel,
-          ),
-          h('span', { className: 'sg-spacer' }),
-          scopeActionButton({
-            label: cardItem.state === 'dropped' ? '恢复' : '开始',
-            title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
-            icon: ICONS.play,
-            disabled: busy || (cardItem.state !== 'dropped' && !canStart),
-            onClick: () => updateCardState(cardItem.state === 'dropped' ? 'todo' : 'doing'),
-          }),
-          scopeActionButton({
-            label: cardItem.state === 'review' ? '确认完成' : '标记完成',
-            title: busy === true ? '操作进行中' : (canComplete ? (cardItem.state === 'review' ? '确认完成，把卡片状态设为 done' : '把卡片状态设为 done') : `当前状态为「${cardStateLabel}」，不能标记完成`),
-            icon: ICONS.check,
-            disabled: busy || !canComplete,
-            onClick: () => updateCardState('done'),
-          }),
-          scopeActionButton({
-            label: '丢弃卡片',
-            title: busy === true ? '操作进行中' : (canDrop ? '把卡片状态设为 dropped' : dropReason),
-            icon: ICONS.trash,
-            disabled: busy || !canDrop,
-            onClick: () => updateCardState('dropped'),
-          }),
-        ),
-        h('div', { className: 'sg-meta-row' },
-          h('span', { className: 'sg-file-chip' }, cardItem.id),
-          metaText(`验收 ${criteria.length} 条`),
-          metaText(`${(cardItem.notes ?? []).length} 条 note`),
-          metaText(`上游 ${upstream.length} · 下游 ${downstream.length}`),
-        ),
-      ),
-      h('div', { key: 'body', className: 'sg-detail-body' },
-        h('div', { className: 'sg-detail-section' },
-          h('div', { className: 'sg-detail-label' }, '目标'),
-          h('div', { className: 'sg-detail-text' }, cardItem.goal || '未填写'),
-        ),
-        h('div', { className: 'sg-detail-section' },
-          h('div', { className: 'sg-detail-label' }, '验收标准'),
-          criteria.length === 0
-            ? h('div', { className: 'sg-hint' }, '没有验收标准。')
-            : criteria.map((criterion, index) => h('div', { key: index, className: 'sg-dep-row sg-dep-row-tight' },
-              h('span', { className: 'sg-tiny-dot' }),
-              h('span', { className: 'sg-detail-text' }, criterion),
-            )),
-        ),
-        h('div', { className: 'sg-detail-section' },
-          h('div', { className: 'sg-detail-label' }, '依赖关系'),
-          h('div', { className: 'sg-deps' },
-            h('div', { className: 'sg-dep-col' },
-              h('div', { className: 'sg-hint' }, `上游 · ${upstream.length}`),
-              upstream.length === 0 ? h('div', { className: 'sg-hint' }, '无上游') : upstream.map(depRow),
-            ),
-            h('div', { className: 'sg-dep-col' },
-              h('div', { className: 'sg-hint' }, `下游 · ${downstream.length}`),
-              downstream.length === 0 ? h('div', { className: 'sg-hint' }, '无下游') : downstream.map(depRow),
-            ),
-          ),
-        ),
-        h('div', { className: 'sg-detail-section' },
-          h('div', { className: 'sg-section-head' },
-            h('span', { className: 'sg-detail-label' }, `Notes · ${(cardItem.notes ?? []).length}`),
-            h('button', { type: 'button', className: 'sg-crumb-button sg-ml-auto', onClick: startNote }, '+ 写 note'),
-          ),
-          noteRows(cardItem, current.notesDir) ?? h('div', { className: 'sg-hint' }, '还没有 note。'),
-        ),
-      ),
-      h('div', { key: 'action', className: 'sg-action-bar' },
-        actionError ? h('span', { className: 'sg-error-text' }, actionError) : null,
-        h('span', { className: 'sg-spacer' }),
-        h('button', { type: 'button', className: 'sg-button', onClick: startNote }, '写 note'),
-      ),
-    ]
+    return (
+      <>
+        <div className="sg-detail-top">
+          <div className="sg-breadcrumb">
+            <button type="button" className="sg-crumb-button sg-crumb-inline" onClick={backToBoard}>
+              <span className="sg-inline">{ICONS.back(12)}</span>
+              <span>{`${current.title || current.id} / 卡片图`}</span>
+            </button>
+            <span>/</span>
+            <span>卡片详情</span>
+          </div>
+          <div className="sg-detail-title-row">
+            <span className="sg-detail-title">{cardItem.title || cardItem.id}</span>
+            <span className="sg-state-line" style={{ color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' }}>
+              {statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6)}
+              {cardStateLabel}
+            </span>
+            <span className="sg-spacer" />
+            {scopeActionButton({
+              label: cardItem.state === 'dropped' ? '恢复' : '开始',
+              title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
+              icon: ICONS.play,
+              disabled: busy || (cardItem.state !== 'dropped' && !canStart),
+              onClick: () => updateCardState(cardItem.state === 'dropped' ? 'todo' : 'doing'),
+            })}
+            {scopeActionButton({
+              label: cardItem.state === 'review' ? '确认完成' : '标记完成',
+              title: busy === true ? '操作进行中' : (canComplete ? (cardItem.state === 'review' ? '确认完成，把卡片状态设为 done' : '把卡片状态设为 done') : `当前状态为「${cardStateLabel}」，不能标记完成`),
+              icon: ICONS.check,
+              disabled: busy || !canComplete,
+              onClick: () => updateCardState('done'),
+            })}
+            {scopeActionButton({
+              label: '丢弃卡片',
+              title: busy === true ? '操作进行中' : (canDrop ? '把卡片状态设为 dropped' : dropReason),
+              icon: ICONS.trash,
+              disabled: busy || !canDrop,
+              onClick: () => updateCardState('dropped'),
+            })}
+          </div>
+          <div className="sg-meta-row">
+            <span className="sg-file-chip">{cardItem.id}</span>
+            {metaText(`验收 ${criteria.length} 条`)}
+            {metaText(`${(cardItem.notes ?? []).length} 条 note`)}
+            {metaText(`上游 ${upstream.length} · 下游 ${downstream.length}`)}
+          </div>
+        </div>
+        <div className="sg-detail-body">
+          <div className="sg-detail-section">
+            <div className="sg-detail-label">目标</div>
+            <div className="sg-detail-text">{cardItem.goal || '未填写'}</div>
+          </div>
+          <div className="sg-detail-section">
+            <div className="sg-detail-label">验收标准</div>
+            {criteria.length === 0
+              ? <div className="sg-hint">没有验收标准。</div>
+              : criteria.map((criterion, index) => (
+                <div key={index} className="sg-dep-row sg-dep-row-tight">
+                  <span className="sg-tiny-dot" />
+                  <span className="sg-detail-text">{criterion}</span>
+                </div>
+              ))}
+          </div>
+          <div className="sg-detail-section">
+            <div className="sg-detail-label">依赖关系</div>
+            <div className="sg-deps">
+              <div className="sg-dep-col">
+                <div className="sg-hint">{`上游 · ${upstream.length}`}</div>
+                {upstream.length === 0 ? <div className="sg-hint">无上游</div> : upstream.map(depRow)}
+              </div>
+              <div className="sg-dep-col">
+                <div className="sg-hint">{`下游 · ${downstream.length}`}</div>
+                {downstream.length === 0 ? <div className="sg-hint">无下游</div> : downstream.map(depRow)}
+              </div>
+            </div>
+          </div>
+          <div className="sg-detail-section">
+            <div className="sg-section-head">
+              <span className="sg-detail-label">{`Notes · ${(cardItem.notes ?? []).length}`}</span>
+              <button type="button" className="sg-crumb-button sg-ml-auto" onClick={startNote}>+ 写 note</button>
+            </div>
+            {noteRows(cardItem, current.notesDir) ?? <div className="sg-hint">还没有 note。</div>}
+          </div>
+        </div>
+        <div className="sg-action-bar">
+          {actionError ? <span className="sg-error-text">{actionError}</span> : null}
+          <span className="sg-spacer" />
+          <button type="button" className="sg-button" onClick={startNote}>写 note</button>
+        </div>
+      </>
+    )
   }
 
   function boardView() {
     const count = countCards(current)
     const noteList = noteRows(current, current.notesDir)
     if (current.error !== undefined) {
-      return [
-        h('div', { key: 'header', className: 'sg-header' },
-          h('div', { className: 'sg-header-row' }, h('span', { className: 'sg-scope-title' }, current.id)),
-        ),
-        h('div', { key: 'body', className: 'sg-body' },
-          h('div', { className: 'sg-empty-box' },
-            h('div', { className: 'sg-error-title' }, '这个 scope 读取失败'),
-            h('div', null, current.error),
-          ),
-        ),
-      ]
+      return (
+        <>
+          <div className="sg-header">
+            <div className="sg-header-row"><span className="sg-scope-title">{current.id}</span></div>
+          </div>
+          <div className="sg-body">
+            <div className="sg-empty-box">
+              <div className="sg-error-title">这个 scope 读取失败</div>
+              <div>{current.error}</div>
+            </div>
+          </div>
+        </>
+      )
     }
-    return [
-      h('div', { key: 'header' }, scopeHeader()),
-      h('div', { key: 'body', ref: boardBodyRef, className: 'sg-body' },
-        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        doctorBanner(),
-        h('div', { className: 'sg-section' },
-          h('div', { className: 'sg-section-head' },
-            h('span', { className: 'sg-section-title' }, '卡片图'),
-            h('span', { className: 'sg-hint' }, '按依赖层级排列'),
-            count.review > 0 ? h('span', { className: 'sg-hint' }, `${count.review} 张待确认`) : null,
-          ),
-          graphView(),
-        ),
-        settledSection(),
-        cards.some(item => item.error !== undefined)
-          ? h('div', { className: 'sg-section' },
-            h('div', { className: 'sg-section-head' }, h('span', { className: 'sg-section-title' }, '读取异常的卡片')),
-            cards.filter(item => item.error !== undefined).map(item => h('div', { key: item.id, className: 'sg-error-text sg-mono' }, `${item.id}：${item.error}`)),
-          )
-          : null,
-        noteList === null ? null : h('div', { className: 'sg-section' },
-          h('div', { className: 'sg-section-head' },
-            h('span', { className: 'sg-section-title' }, `Notes · ${count.notes}`),
-            h('span', { className: 'sg-hint' }, '点击打开正文'),
-          ),
-          noteList,
-        ),
-      ),
-    ]
+    return (
+      <>
+        <div>{scopeHeader()}</div>
+        <div ref={boardBodyRef} className="sg-body">
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          {doctorBanner()}
+          <div className="sg-section">
+            <div className="sg-section-head">
+              <span className="sg-section-title">卡片图</span>
+              <span className="sg-hint">按依赖层级排列</span>
+              {count.review > 0 ? <span className="sg-hint">{`${count.review} 张待确认`}</span> : null}
+            </div>
+            {graphView()}
+          </div>
+          {settledSection()}
+          {cards.some(item => item.error !== undefined)
+            ? (
+              <div className="sg-section">
+                <div className="sg-section-head"><span className="sg-section-title">读取异常的卡片</span></div>
+                {cards.filter(item => item.error !== undefined).map(item => (
+                  <div key={item.id} className="sg-error-text sg-mono">{`${item.id}：${item.error}`}</div>
+                ))}
+              </div>
+            )
+            : null}
+          {noteList === null ? null : (
+            <div className="sg-section">
+              <div className="sg-section-head">
+                <span className="sg-section-title">{`Notes · ${count.notes}`}</span>
+                <span className="sg-hint">点击打开正文</span>
+              </div>
+              {noteList}
+            </div>
+          )}
+        </div>
+      </>
+    )
   }
   function collapsedBar() {
     return h('div', { className: 'sg-scope-bar' },
@@ -1014,135 +1049,153 @@ function ScopeBoard(props) {
   function railView() {
     const globalDoctor = doctorReports.all ?? null
     const doctorErrors = globalDoctor !== null && (globalDoctor.errors ?? []).length > 0
-    return h('div', { className: 'sg-rail' },
-      h('div', { className: 'sg-rail-header' },
-        h('span', { className: 'sg-muted' }, ICONS.folder(15)),
-        h('span', { className: 'sg-rail-title' }, 'Scope Graph'),
-        h('span', { className: 'sg-spacer' }),
-        h('button', { type: 'button', className: 'sg-rail-icon-button', title: '选择数据目录', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
-      ),
-      h('button', { type: 'button', className: 'sg-root-chip', onClick: chooseRoot, title: data.root ?? '选择数据目录' },
-        h('span', { className: 'sg-muted-2' }, ICONS.folder(12)),
-        h('span', { className: 'sg-root-path' }, data.root ?? '未配置'),
-        h('span', { className: 'sg-tiny-dot sg-tiny-dot-success' }),
-      ),
-      data.root === undefined ? null : h('div', { className: 'sg-group-label' }, '活跃'),
-      h('div', { className: 'sg-rail-list' },
-        liveScopes.map(scope => h('button', {
-          key: scope.id,
-          type: 'button',
-          className: cx('sg-scope-item', scope.id === current?.id && 'is-active'),
-          onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
-        },
-        h('div', { className: 'sg-scope-item-row' },
-          statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6),
-          h('span', { className: 'sg-scope-item-name' }, scope.title || scope.id),
-        ),
-        h('span', { className: 'sg-scope-item-meta' },
-          `${SCOPE_LABELS[scope.state] || scope.state} · ${countCards(scope).cards} 卡 · ${countCards(scope).todo} 待办`),
-        )),
-      ),
-      archivedScopes.length === 0 ? null : h('div', { className: 'sg-stack-2' },
-        h('div', { className: 'sg-group-label' }, '已归档'),
-        archivedScopes.map(scope => h('button', {
-          key: scope.id,
-          type: 'button',
-          className: cx('sg-scope-item', scope.id === current?.id && 'is-active'),
-          onClick: () => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') },
-          title: scope.error !== undefined ? scope.error : (scope.title || scope.id),
-        },
-        h('div', { className: 'sg-scope-item-row' },
-          statusDot(scope.error !== undefined ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)', 6),
-          h('span', { className: 'sg-scope-item-name sg-scope-item-name-idle' }, scope.title || scope.id),
-        ),
-        )),
-      ),
-      h('div', { className: 'sg-spacer' }),
-      h('button', {
-        type: 'button',
-        className: cx('sg-doctor-card', doctorErrors && 'has-errors'),
-        onClick: () => runDoctor('all'),
-      },
-      h('span', {
-        className: 'sg-doctor-sub',
-        style: { color: doctorErrors ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' },
-      },
-        ICONS.doctor(12),
-        globalDoctor === null
-          ? 'scope_doctor'
-          : `${(globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length} 项问题`,
-      ),
-      h('span', { className: 'sg-hint' },
-        globalDoctor === null ? '运行全量校验' : '查看文件路径'),
-      ),
-      h('div', { className: 'sg-rail-footer' },
-        h('button', { type: 'button', className: 'sg-new-scope-button', onClick: startNewScope },
-          ICONS.plus(12),
-          h('span', null, '新建 scope'),
-        ),
-      ),
+    return (
+      <div className="sg-rail">
+        <div className="sg-rail-header">
+          <span className="sg-muted">{ICONS.folder(15)}</span>
+          <span className="sg-rail-title">Scope Graph</span>
+          <span className="sg-spacer" />
+          <button type="button" className="sg-rail-icon-button" title="选择数据目录" aria-label="选择数据目录" onClick={chooseRoot}>
+            {ICONS.folder(13)}
+          </button>
+        </div>
+        <button type="button" className="sg-root-chip" onClick={chooseRoot} title={data.root ?? '选择数据目录'}>
+          <span className="sg-muted-2">{ICONS.folder(12)}</span>
+          <span className="sg-root-path">{data.root ?? '未配置'}</span>
+          <span className="sg-tiny-dot sg-tiny-dot-success" />
+        </button>
+        {data.root === undefined ? null : <div className="sg-group-label">活跃</div>}
+        <div className="sg-rail-list">
+          {liveScopes.map(scope => (
+            <button
+              key={scope.id}
+              type="button"
+              className={cx('sg-scope-item', scope.id === current?.id && 'is-active')}
+              onClick={() => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') }}
+            >
+              <div className="sg-scope-item-row">
+                {statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6)}
+                <span className="sg-scope-item-name">{scope.title || scope.id}</span>
+              </div>
+              <span className="sg-scope-item-meta">
+                {`${SCOPE_LABELS[scope.state] || scope.state} · ${countCards(scope).cards} 卡 · ${countCards(scope).todo} 待办`}
+              </span>
+            </button>
+          ))}
+        </div>
+        {archivedScopes.length === 0 ? null : (
+          <div className="sg-stack-2">
+            <div className="sg-group-label">已归档</div>
+            {archivedScopes.map(scope => (
+              <button
+                key={scope.id}
+                type="button"
+                className={cx('sg-scope-item', scope.id === current?.id && 'is-active')}
+                onClick={() => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') }}
+                title={scope.error !== undefined ? scope.error : (scope.title || scope.id)}
+              >
+                <div className="sg-scope-item-row">
+                  {statusDot(scope.error !== undefined ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)', 6)}
+                  <span className="sg-scope-item-name sg-scope-item-name-idle">{scope.title || scope.id}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="sg-spacer" />
+        <button type="button" className={cx('sg-doctor-card', doctorErrors && 'has-errors')} onClick={() => runDoctor('all')}>
+          <span
+            className="sg-doctor-sub"
+            style={{ color: doctorErrors ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' }}
+          >
+            {ICONS.doctor(12)}
+            {globalDoctor === null
+              ? 'scope_doctor'
+              : `${(globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length} 项问题`}
+          </span>
+          <span className="sg-hint">{globalDoctor === null ? '运行全量校验' : '查看文件路径'}</span>
+        </button>
+        <div className="sg-rail-footer">
+          <button type="button" className="sg-new-scope-button" onClick={startNewScope}>
+            {ICONS.plus(12)}
+            <span>新建 scope</span>
+          </button>
+        </div>
+      </div>
     )
   }
 
   function rootDialog() {
-    return h('div', { className: 'sg-overlay' },
-      h('div', { className: 'sg-dialog' },
-        h('div', { className: 'sg-dialog-title' },
-          h('span', { className: 'sg-muted' }, ICONS.doctor(14)),
-          h('span', { className: 'sg-dialog-title-text' }, 'Scope Graph · 设置 root'),
-          h('button', { type: 'button', className: 'sg-icon-button sg-icon-button-bare', 'aria-label': '关闭', onClick: () => setRootDismissed(true) }, ICONS.close(12)),
-        ),
-        h('div', { className: 'sg-dialog-big-title' }, '还没有选择数据目录'),
-        h('div', { className: 'sg-dialog-text' }, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
-        h('div', { className: 'sg-root-path-box' },
-          h('span', { className: 'sg-muted-2 sg-no-shrink' }, ICONS.folder(12)),
-          h('span', { className: 'sg-root-path-text' }, '未选择目录'),
-          h('button', { type: 'button', className: 'sg-crumb-button sg-crumb-accent sg-no-shrink', onClick: chooseRoot }, '浏览…'),
-        ),
-        h('div', { className: 'sg-hint' }, '纯本地，不联网'),
-        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        h('div', { className: 'sg-dialog-actions' },
-          h('button', { type: 'button', className: 'sg-button', onClick: () => setRootDismissed(true) }, '取消'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: chooseRoot }, '选择目录'),
-        ),
-      ),
+    return (
+      <div className="sg-overlay">
+        <div className="sg-dialog">
+          <div className="sg-dialog-title">
+            <span className="sg-muted">{ICONS.doctor(14)}</span>
+            <span className="sg-dialog-title-text">Scope Graph · 设置 root</span>
+            <button type="button" className="sg-icon-button sg-icon-button-bare" aria-label="关闭" onClick={() => setRootDismissed(true)}>
+              {ICONS.close(12)}
+            </button>
+          </div>
+          <div className="sg-dialog-big-title">还没有选择数据目录</div>
+          <div className="sg-dialog-text">scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。</div>
+          <div className="sg-root-path-box">
+            <span className="sg-muted-2 sg-no-shrink">{ICONS.folder(12)}</span>
+            <span className="sg-root-path-text">未选择目录</span>
+            <button type="button" className="sg-crumb-button sg-crumb-accent sg-no-shrink" onClick={chooseRoot}>浏览…</button>
+          </div>
+          <div className="sg-hint">纯本地，不联网</div>
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={() => setRootDismissed(true)}>取消</button>
+            <button type="button" className="sg-button sg-button-primary" onClick={chooseRoot}>选择目录</button>
+          </div>
+        </div>
+      </div>
     )
   }
 
   function rootState() {
     if (data.loading) {
-      return h('div', { className: 'sg-body' },
-        h('div', { className: 'sg-skeleton', style: { width: '40%' } }),
-        h('div', { className: 'sg-skeleton', style: { width: '70%' } }),
-        h('div', { className: 'sg-skeleton', style: { width: '55%' } }),
+      return (
+        <div className="sg-body">
+          <div className="sg-skeleton" style={{ width: '40%' }} />
+          <div className="sg-skeleton" style={{ width: '70%' }} />
+          <div className="sg-skeleton" style={{ width: '55%' }} />
+        </div>
       )
     }
     if (data.ok === false && data.code === 'root-missing') {
-      return h('div', { className: 'sg-body' },
-        h('div', { className: 'sg-empty-box' },
-          h('div', { className: 'sg-empty-title' }, '还没有选择数据目录'),
-          h('div', null, 'scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: chooseRoot }, '选择数据目录'),
-          actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        ),
+      return (
+        <div className="sg-body">
+          <div className="sg-empty-box">
+            <div className="sg-empty-title">还没有选择数据目录</div>
+            <div>scope、卡片与 notes 都以 YAML 与 Markdown 存在这个目录里。选好后随时可以在设置里改；不选则工具不可用，宿主照常启动。</div>
+            <button type="button" className="sg-button sg-button-primary" onClick={chooseRoot}>选择数据目录</button>
+            {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          </div>
+        </div>
       )
     }
     if (data.ok === false) {
-      return h('div', { className: 'sg-body' },
-        h('div', { className: 'sg-empty-box' },
-          h('div', { className: 'sg-error-title' }, '读取失败'),
-          h('div', null, data.message || '未知错误'),
-          h('button', { type: 'button', className: 'sg-button', onClick: () => setReloadKey(value => value + 1) }, '重试'),
-        ),
+      return (
+        <div className="sg-body">
+          <div className="sg-empty-box">
+            <div className="sg-error-title">读取失败</div>
+            <div>{data.message || '未知错误'}</div>
+            <button type="button" className="sg-button" onClick={() => setReloadKey(value => value + 1)}>重试</button>
+          </div>
+        </div>
       )
     }
     if (scopes.length === 0) {
-      return h('div', { className: 'sg-body' },
-        h('div', { className: 'sg-empty-box' },
-          h('div', { className: 'sg-empty-title' }, 'root 目录里还没有 scope'),
-          h('div', null, 'scope 是一组卡片与 notes 的集合，会跨会话保留。'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', onClick: startNewScope }, '新建 scope'),
-        ),
+      return (
+        <div className="sg-body">
+          <div className="sg-empty-box">
+            <div className="sg-empty-title">root 目录里还没有 scope</div>
+            <div>scope 是一组卡片与 notes 的集合，会跨会话保留。</div>
+            <button type="button" className="sg-button sg-button-primary" onClick={startNewScope}>新建 scope</button>
+          </div>
+        </div>
       )
     }
     return null
@@ -1151,96 +1204,147 @@ function ScopeBoard(props) {
   function renderDialog() {
     if (dialog === null) return null
     const close = () => { if (dialog.kind !== 'confirm') setDraft({}); setDialog(null) }
-    const titleRow = (text, caption) => h('div', { className: 'sg-dialog-title' },
-      h('span', { className: 'sg-dialog-title-text' }, text),
-      caption ? h('span', { className: 'sg-hint' }, caption) : null,
-      h('button', { type: 'button', className: 'sg-icon-button sg-icon-button-bare', 'aria-label': '关闭', onClick: close }, ICONS.close(12)),
+    const titleRow = (text, caption) => (
+      <div className="sg-dialog-title">
+        <span className="sg-dialog-title-text">{text}</span>
+        {caption ? <span className="sg-hint">{caption}</span> : null}
+        <button type="button" className="sg-icon-button sg-icon-button-bare" aria-label="关闭" onClick={close}>
+          {ICONS.close(12)}
+        </button>
+      </div>
     )
     let content = null
     if (dialog.kind === 'confirm') {
-      content = h('div', { className: 'sg-dialog' },
-        h('div', { className: 'sg-dialog-title' }, h('span', { className: 'sg-dialog-title-text' }, dialog.title)),
-        h('div', { className: 'sg-dialog-text' }, dialog.message),
-        h('div', { className: 'sg-dialog-actions' },
-          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
-          h('button', {
-            type: 'button',
-            className: cx('sg-button', dialog.danger ? 'is-danger' : 'is-primary'),
-            disabled: busy,
-            onClick: async () => { const run = dialog.run; setDialog(null); await run() },
-          }, dialog.confirmLabel),
-        ),
+      content = (
+        <div className="sg-dialog">
+          <div className="sg-dialog-title"><span className="sg-dialog-title-text">{dialog.title}</span></div>
+          <div className="sg-dialog-text">{dialog.message}</div>
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={close}>取消</button>
+            <button
+              type="button"
+              className={cx('sg-button', dialog.danger ? 'is-danger' : 'is-primary')}
+              disabled={busy}
+              onClick={async () => { const run = dialog.run; setDialog(null); await run() }}
+            >
+              {dialog.confirmLabel}
+            </button>
+          </div>
+        </div>
       )
     } else if (dialog.kind === 'newScope') {
-      content = h('div', { className: 'sg-dialog' },
-        titleRow('新建 scope'),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, 'id'), h('input', { className: 'sg-input', placeholder: '如 auth-refactor', value: draft.scopeId ?? '', onChange: event => setDraft({ ...draft, scopeId: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '标题'), h('input', { className: 'sg-input', placeholder: '如 登录模块重构', value: draft.scopeTitle ?? '', onChange: event => setDraft({ ...draft, scopeTitle: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '目标（可选）'), h('input', { className: 'sg-input', value: draft.scopeGoal ?? '', onChange: event => setDraft({ ...draft, scopeGoal: event.target.value }) })),
-        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        h('div', { className: 'sg-dialog-actions' },
-          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNewScope }, '创建'),
-        ),
+      content = (
+        <div className="sg-dialog">
+          {titleRow('新建 scope')}
+          <div className="sg-field">
+            <span className="sg-field-label">id</span>
+            <input className="sg-input" placeholder="如 auth-refactor" value={draft.scopeId ?? ''} onChange={event => setDraft({ ...draft, scopeId: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">标题</span>
+            <input className="sg-input" placeholder="如 登录模块重构" value={draft.scopeTitle ?? ''} onChange={event => setDraft({ ...draft, scopeTitle: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">目标（可选）</span>
+            <input className="sg-input" value={draft.scopeGoal ?? ''} onChange={event => setDraft({ ...draft, scopeGoal: event.target.value })} />
+          </div>
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={close}>取消</button>
+            <button type="button" className="sg-button sg-button-primary" disabled={busy} onClick={submitNewScope}>创建</button>
+          </div>
+        </div>
       )
     } else if (dialog.kind === 'newCard') {
-      content = h('div', { className: 'sg-dialog' },
-        titleRow('新建卡片', current.title || current.id),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, 'id'), h('input', { className: 'sg-input', placeholder: '如 refresh-extract', value: draft.cardId ?? '', onChange: event => setDraft({ ...draft, cardId: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '标题'), h('input', { className: 'sg-input', value: draft.cardTitle ?? '', onChange: event => setDraft({ ...draft, cardTitle: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '目标（可选）'), h('input', { className: 'sg-input', value: draft.cardGoal ?? '', onChange: event => setDraft({ ...draft, cardGoal: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '依赖卡 id（逗号分隔）'), h('input', { className: 'sg-input', value: draft.cardDeps ?? '', onChange: event => setDraft({ ...draft, cardDeps: event.target.value }) })),
-        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        h('div', { className: 'sg-dialog-actions' },
-          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNewCard }, '创建'),
-        ),
+      content = (
+        <div className="sg-dialog">
+          {titleRow('新建卡片', current.title || current.id)}
+          <div className="sg-field">
+            <span className="sg-field-label">id</span>
+            <input className="sg-input" placeholder="如 refresh-extract" value={draft.cardId ?? ''} onChange={event => setDraft({ ...draft, cardId: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">标题</span>
+            <input className="sg-input" value={draft.cardTitle ?? ''} onChange={event => setDraft({ ...draft, cardTitle: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">目标（可选）</span>
+            <input className="sg-input" value={draft.cardGoal ?? ''} onChange={event => setDraft({ ...draft, cardGoal: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">依赖卡 id（逗号分隔）</span>
+            <input className="sg-input" value={draft.cardDeps ?? ''} onChange={event => setDraft({ ...draft, cardDeps: event.target.value })} />
+          </div>
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={close}>取消</button>
+            <button type="button" className="sg-button sg-button-primary" disabled={busy} onClick={submitNewCard}>创建</button>
+          </div>
+        </div>
       )
     } else if (dialog.kind === 'note') {
       const owner = view === 'detail' && card !== undefined ? `卡片 ${card.id}` : `scope ${current?.id ?? ''}`
-      content = h('div', { className: 'sg-dialog' },
-        titleRow('写 note', owner),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '文件名（.md）'), h('input', { className: 'sg-input', placeholder: '如 decision.md', value: draft.noteFile ?? '', onChange: event => setDraft({ ...draft, noteFile: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '一句话索引（可选）'), h('input', { className: 'sg-input', value: draft.noteSummary ?? '', onChange: event => setDraft({ ...draft, noteSummary: event.target.value }) })),
-        h('div', { className: 'sg-field' }, h('span', { className: 'sg-field-label' }, '正文（Markdown）'), h('textarea', { className: 'sg-textarea', value: draft.noteContent ?? '', onChange: event => setDraft({ ...draft, noteContent: event.target.value }) })),
-        actionError ? h('div', { className: 'sg-error-text' }, actionError) : null,
-        h('div', { className: 'sg-dialog-actions' },
-          h('button', { type: 'button', className: 'sg-button', onClick: close }, '取消'),
-          h('button', { type: 'button', className: 'sg-button sg-button-primary', disabled: busy, onClick: submitNote }, '保存'),
-        ),
+      content = (
+        <div className="sg-dialog">
+          {titleRow('写 note', owner)}
+          <div className="sg-field">
+            <span className="sg-field-label">文件名（.md）</span>
+            <input className="sg-input" placeholder="如 decision.md" value={draft.noteFile ?? ''} onChange={event => setDraft({ ...draft, noteFile: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">一句话索引（可选）</span>
+            <input className="sg-input" value={draft.noteSummary ?? ''} onChange={event => setDraft({ ...draft, noteSummary: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">正文（Markdown）</span>
+            <textarea className="sg-textarea" value={draft.noteContent ?? ''} onChange={event => setDraft({ ...draft, noteContent: event.target.value })} />
+          </div>
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={close}>取消</button>
+            <button type="button" className="sg-button sg-button-primary" disabled={busy} onClick={submitNote}>保存</button>
+          </div>
+        </div>
       )
     }
-    return h('div', {
-      className: 'sg-overlay',
-      onMouseDown: event => { if (event.target === event.currentTarget) close() },
-    }, content)
+    return (
+      <div className="sg-overlay" onMouseDown={event => { if (event.target === event.currentTarget) close() }}>
+        {content}
+      </div>
+    )
   }
 
   const missing = rootState()
   if (missing !== null) {
-    return h('div', { ref: rootRef, className: 'sg-root' },
-      h('div', { className: 'sg-rail' },
-        h('div', { className: 'sg-rail-header' },
-          h('span', { className: 'sg-muted' }, ICONS.folder(15)),
-          h('span', { className: 'sg-rail-title' }, 'Scope Graph'),
-          h('span', { className: 'sg-spacer' }),
-          h('button', { type: 'button', className: 'sg-rail-icon-button', 'aria-label': '选择数据目录', onClick: chooseRoot }, ICONS.folder(13)),
-        ),
-      ),
-      h('div', { className: 'sg-main' }, missing),
-      dialog === null ? null : renderDialog(),
-      data.ok === false && data.code === 'root-missing' && rootDismissed !== true ? rootDialog() : null,
+    return (
+      <div ref={rootRef} className="sg-root">
+        <div className="sg-rail">
+          <div className="sg-rail-header">
+            <span className="sg-muted">{ICONS.folder(15)}</span>
+            <span className="sg-rail-title">Scope Graph</span>
+            <span className="sg-spacer" />
+            <button type="button" className="sg-rail-icon-button" aria-label="选择数据目录" onClick={chooseRoot}>
+              {ICONS.folder(13)}
+            </button>
+          </div>
+        </div>
+        <div className="sg-main">{missing}</div>
+        {dialog === null ? null : renderDialog()}
+        {data.ok === false && data.code === 'root-missing' && rootDismissed !== true ? rootDialog() : null}
+      </div>
     )
   }
 
   const body = view === 'detail' && card !== undefined ? detailView(card) : boardView()
-  return h('div', { ref: rootRef, className: 'sg-root' },
-    collapsed || data.loading ? null : railView(),
-    h('div', { className: 'sg-main' },
-      collapsed ? collapsedBar() : null,
-      ...body,
-    ),
-    dialog !== null ? renderDialog() : null,
+  return (
+    <div ref={rootRef} className="sg-root">
+      {collapsed || data.loading ? null : railView()}
+      <div className="sg-main">
+        {collapsed ? collapsedBar() : null}
+        {body}
+      </div>
+      {dialog !== null ? renderDialog() : null}
+    </div>
   )
 }
 

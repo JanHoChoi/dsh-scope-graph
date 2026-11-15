@@ -875,3 +875,136 @@
 .sg-doctor-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
 .sg-button.is-primary { border: 1px solid transparent; background: var(--sg-brand); color: var(--sg-bg); font-weight: 600; }
 .sg-button.is-danger { border: 1px solid color-mix(in srgb, var(--sg-error) 40%, transparent); color: var(--sg-error); }
+
+/* 交互打磨：hover 反馈、选中光晕、弹窗与骨架动效。 */
+.sg-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--sg-ink) 12%, transparent);
+}
+
+.sg-card.is-selected {
+  box-shadow: 0 0 0 1px var(--sg-accent), 0 2px 12px color-mix(in srgb, var(--sg-accent) 22%, transparent);
+}
+
+.sg-button,
+.sg-icon-button,
+.sg-rail-icon-button,
+.sg-scope-item,
+.sg-scope-chip,
+.sg-root-chip,
+.sg-new-scope-button,
+.sg-settled-row,
+.sg-note-row,
+.sg-doctor-card,
+.sg-crumb-button {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sg-button:hover:not([disabled]) {
+  background: var(--sg-hover);
+  border-color: var(--sg-line-2);
+  color: var(--sg-ink);
+}
+
+.sg-button:active:not([disabled]) {
+  background: var(--sg-active);
+}
+
+.sg-button.is-primary:hover:not([disabled]) {
+  background: color-mix(in srgb, var(--sg-brand) 88%, var(--sg-ink));
+  color: var(--sg-bg);
+}
+
+.sg-icon-button:not([aria-disabled="true"]):hover,
+.sg-rail-icon-button:hover,
+.sg-scope-item:hover,
+.sg-root-chip:hover,
+.sg-new-scope-button:hover,
+.sg-settled-row:hover,
+.sg-note-row:hover,
+.sg-doctor-card:hover {
+  background: var(--sg-hover);
+}
+
+.sg-icon-button:not([aria-disabled="true"]):hover {
+  border-color: var(--sg-line-2);
+  color: var(--sg-ink);
+}
+
+.sg-icon-button-bare:hover:not([aria-disabled="true"]) {
+  border-color: transparent;
+}
+
+.sg-scope-chip:hover {
+  border-color: var(--sg-line-2);
+  color: var(--sg-ink);
+}
+
+.sg-crumb-button:hover {
+  color: var(--sg-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sg-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.sg-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sg-ink) 8%, transparent), transparent);
+  animation: sg-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes sg-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.sg-overlay {
+  animation: sg-fade-in 120ms ease;
+}
+
+.sg-dialog {
+  animation: sg-dialog-in 140ms ease;
+}
+
+@keyframes sg-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sg-dialog-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-button,
+  .sg-icon-button,
+  .sg-rail-icon-button,
+  .sg-scope-item,
+  .sg-scope-chip,
+  .sg-root-chip,
+  .sg-new-scope-button,
+  .sg-settled-row,
+  .sg-note-row,
+  .sg-doctor-card,
+  .sg-crumb-button,
+  .sg-card {
+    transition: none;
+  }
+  .sg-card:hover {
+    transform: none;
+  }
+  .sg-skeleton::after {
+    animation: none;
+  }
+  .sg-overlay,
+  .sg-dialog {
+    animation: none;
+  }
+}
