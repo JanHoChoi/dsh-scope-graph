@@ -269,6 +269,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - DAG 视图渲染 root 下全部卡片（含 done / dropped，置灰显示），依赖关系完整可见；状态视图仍把已完结收进折叠区。
 - 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及「先读 scope_get / card_get、完成后置 review」的约定，不复制描述；每张卡（含 done）悬停都可新建前置 / 后置；对 done 卡新建前置后，它及其仍为 done 的下游链回退为 doing，避免出现“新前置未完成但下游已完成”。
 - 卡片节点底部右侧固定两个图标按钮：编辑（铅笔）与复制 prompt（剪贴板）。编辑弹窗可改标题与 `description`，`id` 只读，保存走 `card_update`。
+- 卡片详情标题行提供同样的编辑与复制 prompt 入口，行为与卡片节点一致：复制内容相同，编辑打开同一个弹窗；复制成功与失败都有即时反馈。
 
 ## 校验
 

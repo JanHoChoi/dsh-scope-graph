@@ -743,6 +743,12 @@
   color: var(--sg-error);
 }
 
+.sg-tool-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--sg-line);
+}
+
 .sg-icon-button-bare {
   border: 0;
 }

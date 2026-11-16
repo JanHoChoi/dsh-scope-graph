@@ -338,10 +338,12 @@ function ScopeBoard(props) {
   const [draft, setDraft] = useState({})
   const [width, setWidth] = useState(0)
   const [settledOpen, setSettledOpen] = useState(false)
+  const [promptCopyState, setPromptCopyState] = useState('idle')
   const [rootDismissed, setRootDismissed] = useState(false)
   const rootRef = useRef(null)
   const boardBodyRef = useRef(null)
   const savedScrollTop = useRef(0)
+  const promptCopyTimer = useRef(null)
   const visible = props?.visible !== false
   const ctx = props?.ctx
 
@@ -397,6 +399,10 @@ function ScopeBoard(props) {
     if (view !== 'board' || boardBodyRef.current === null) return
     boardBodyRef.current.scrollTop = savedScrollTop.current
   }, [view])
+
+  useEffect(() => () => {
+    if (promptCopyTimer.current !== null) clearTimeout(promptCopyTimer.current)
+  }, [])
 
   useEffect(() => {
     if (dialog === null) return undefined
@@ -621,6 +627,7 @@ function ScopeBoard(props) {
     savedScrollTop.current = boardBodyRef.current?.scrollTop ?? 0
     setSelectedCardId(id)
     setExpandedDepId('')
+    setPromptCopyState('idle')
     setView('detail')
   }
 
@@ -678,6 +685,13 @@ function ScopeBoard(props) {
       editCardDescription: target.description ?? '',
     })
     setDialog({ kind: 'editCard', anchorId: cardId })
+  }
+
+  async function copyCardPrompt(target) {
+    const copied = await copyText(buildCardPrompt(current ?? {}, target))
+    setPromptCopyState(copied ? 'copied' : 'failed')
+    if (promptCopyTimer.current !== null) clearTimeout(promptCopyTimer.current)
+    promptCopyTimer.current = setTimeout(() => setPromptCopyState('idle'), 1600)
   }
 
   async function submitEditCard() {
@@ -1038,6 +1052,7 @@ function ScopeBoard(props) {
     const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
     const openUpstream = upstream.filter(item => item.state !== 'done').length
     const cardStateLabel = CARD_LABELS[cardItem.state] || cardItem.state
+    const promptCopyLabel = promptCopyState === 'copied' ? '已复制 prompt' : promptCopyState === 'failed' ? '复制失败' : '复制 prompt'
     const canStart = cardItem.state === 'todo' && openUpstream === 0
     const startReason = cardItem.state !== 'todo'
       ? `当前状态为「${cardStateLabel}」，不能开始`
@@ -1099,6 +1114,20 @@ function ScopeBoard(props) {
               {cardStateLabel}
             </span>
             <span className="sg-spacer" />
+            {scopeActionButton({
+              label: '修改卡片',
+              title: '修改标题与描述',
+              icon: ICONS.edit,
+              onClick: () => openEditCard(cardItem.id),
+            })}
+            {scopeActionButton({
+              label: promptCopyLabel,
+              title: promptCopyLabel,
+              icon: promptCopyState === 'copied' ? ICONS.check : ICONS.clipboard,
+              danger: promptCopyState === 'failed',
+              onClick: () => copyCardPrompt(cardItem),
+            })}
+            <span className="sg-tool-divider" aria-hidden="true" />
             {scopeActionButton({
               label: cardItem.state === 'dropped' ? '恢复' : '开始',
               title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
