@@ -869,131 +869,6 @@
                   "fontWeight": "normal"
                 },
                 {
-                  "type": "frame",
-                  "id": "wd8ZH",
-                  "name": "Section 验收标准",
-                  "width": "fill_container",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "QxcbN",
-                      "name": "Label",
-                      "fill": "$sg-text-3",
-                      "content": "验收标准",
-                      "fontFamily": "Noto Sans SC",
-                      "fontSize": 10.5,
-                      "fontWeight": "600",
-                      "letterSpacing": 0.6
-                    },
-                    {
-                      "type": "text",
-                      "id": "lnA5I",
-                      "name": "Right",
-                      "fill": "$sg-text-3",
-                      "content": "1 / 2",
-                      "fontFamily": "JetBrains Mono",
-                      "fontSize": 9.5,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "NrRZk",
-                  "name": "Criteria List",
-                  "width": "fill_container",
-                  "layout": "vertical",
-                  "gap": 7,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "f2xDt4",
-                      "name": "Criterion",
-                      "width": "fill_container",
-                      "gap": 8,
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "frame",
-                          "id": "wK6pm",
-                          "name": "Box",
-                          "width": 14,
-                          "height": 14,
-                          "fill": "#1C2C24",
-                          "cornerRadius": 4,
-                          "stroke": "#2F5340",
-                          "strokeWidth": 1,
-                          "justifyContent": "center",
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "icon",
-                              "id": "FCUAd",
-                              "name": "Check",
-                              "width": 9,
-                              "height": 9,
-                              "icon": "check",
-                              "library": "lucide",
-                              "fill": "$sg-ready"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "text",
-                          "id": "iu6Rn",
-                          "name": "Text",
-                          "fill": "$sg-text-2",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "refreshToken 不再被 UI 层直接调用",
-                          "lineHeight": 1.5,
-                          "fontFamily": "Noto Sans SC",
-                          "fontSize": 12,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "Cgilt",
-                      "name": "Criterion",
-                      "width": "fill_container",
-                      "gap": 8,
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "frame",
-                          "id": "OI1N4",
-                          "name": "Box",
-                          "width": 14,
-                          "height": 14,
-                          "fill": "#00000000",
-                          "cornerRadius": 4,
-                          "stroke": "$sg-border-strong",
-                          "strokeWidth": 1,
-                          "justifyContent": "center",
-                          "alignItems": "center"
-                        },
-                        {
-                          "type": "text",
-                          "id": "Xs22a",
-                          "name": "Text",
-                          "fill": "$sg-text-1",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "新增 3 个单测，覆盖过期与并发",
-                          "lineHeight": 1.5,
-                          "fontFamily": "Noto Sans SC",
-                          "fontSize": 12,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
                   "type": "rectangle",
                   "id": "QVgvR",
                   "name": "Hair Line",
@@ -2262,7 +2137,7 @@
           "fill": "#5A616C",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "卡片详情：目标、验收、上下游、notes 与状态操作",
+          "content": "卡片详情：目标、上下游、notes 与状态操作",
           "fontFamily": "Noto Sans SC",
           "fontSize": 11,
           "fontWeight": "normal"
