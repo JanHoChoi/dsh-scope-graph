@@ -13,9 +13,11 @@
 └─ archived/<scope-id>/...
 ```
 
-`scope.yaml` 字段：`version`、`id`、`title`、`goal`、`state`、`created`、`done-criteria`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
+`scope.yaml` 字段：`version`、`id`、`title`、`state`、`created`、`done-criteria`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
 
-`card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`goal`、`done-criteria`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。
+`card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`description`、`done-criteria`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。
+
+卡片 `description` 说明要改成什么样，可以写多句；`title` 只作短名。改动清单与实现方案写 notes。
 
 `depends-on` 只引用同一 scope 的卡片；图必须无环。依赖满足的条件是上游为 `done`。
 

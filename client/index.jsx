@@ -226,8 +226,8 @@ function FlowCard({ data }) {
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
   const depCount = (card['depends-on'] ?? []).length
-  const tooltip = typeof card.goal === 'string' && card.goal !== '' && card.goal !== card.title
-    ? `${title}\n${card.goal}`
+  const tooltip = typeof card.description === 'string' && card.description !== '' && card.description !== card.title
+    ? `${title}\n${card.description}`
     : title
   const [copyState, setCopyState] = useState('idle')
   const copyTimer = useRef(null)
@@ -264,7 +264,7 @@ function FlowCard({ data }) {
           <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
         </div>
         <div className="sg-card-title">{title}</div>
-        {card.goal ? <div className="sg-card-goal">{card.goal}</div> : null}
+        {card.description ? <div className="sg-card-desc">{card.description}</div> : null}
         <div className="sg-card-footer">
           <span className="sg-card-dep">{`前置 ${depCount}`}</span>
           <span className="sg-card-spacer" />
@@ -671,7 +671,7 @@ function ScopeBoard(props) {
       setActionError('scope 需要 id 与标题')
       return
     }
-    const created = await call('scope_create', { id, title: title, goal: (draft.scopeGoal ?? '').trim() || title })
+    const created = await call('scope_create', { id, title: title })
     if (created) {
       setSelectedScopeId(id)
       setView('board')
@@ -692,7 +692,7 @@ function ScopeBoard(props) {
     const deps = (draft.cardDeps ?? '').split(',').map(item => item.trim()).filter(Boolean)
     const created = await call('card_create', {
       scope: current.id, id, title,
-      goal: (draft.cardGoal ?? '').trim() || title,
+      description: (draft.cardDescription ?? '').trim() || title,
       'depends-on': deps,
     })
     if (!created) return
@@ -974,7 +974,6 @@ function ScopeBoard(props) {
             {ICONS.doctor(13)}
           </button>
         </div>
-        {current.goal ? <div className="sg-goal">{current.goal}</div> : null}
         <div className="sg-meta-row">
           {current.created ? metaText(formatDate(current.created)) : null}
           {metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`)}
@@ -1024,8 +1023,8 @@ function ScopeBoard(props) {
           </button>
           {expanded ? (
             <div className="sg-dep-body">
-              <div className="sg-hint">目标</div>
-              <div className="sg-dep-goal">{item.goal || '未填写'}</div>
+              <div className="sg-hint">描述</div>
+              <div className="sg-dep-desc">{item.description || '未填写'}</div>
               <div className="sg-row-tight">
                 <span className="sg-hint">{`验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`}</span>
                 <span className="sg-spacer" />
@@ -1087,8 +1086,8 @@ function ScopeBoard(props) {
         </div>
         <div className="sg-detail-body">
           <div className="sg-detail-section">
-            <div className="sg-detail-label">目标</div>
-            <div className="sg-detail-text">{cardItem.goal || '未填写'}</div>
+            <div className="sg-detail-label">描述</div>
+            <div className="sg-detail-text">{cardItem.description || '未填写'}</div>
           </div>
           <div className="sg-detail-section">
             <div className="sg-detail-label">验收标准</div>
@@ -1421,10 +1420,6 @@ function ScopeBoard(props) {
             <span className="sg-field-label">标题</span>
             <input className="sg-input" placeholder="如 登录模块重构" value={draft.scopeTitle ?? ''} onChange={event => setDraft({ ...draft, scopeTitle: event.target.value })} />
           </div>
-          <div className="sg-field">
-            <span className="sg-field-label">目标（可选）</span>
-            <input className="sg-input" value={draft.scopeGoal ?? ''} onChange={event => setDraft({ ...draft, scopeGoal: event.target.value })} />
-          </div>
           {actionError ? <div className="sg-error-text">{actionError}</div> : null}
           <div className="sg-dialog-actions">
             <button type="button" className="sg-button" onClick={close}>取消</button>
@@ -1454,8 +1449,8 @@ function ScopeBoard(props) {
             <input className="sg-input" value={draft.cardTitle ?? ''} onChange={event => setDraft({ ...draft, cardTitle: event.target.value })} />
           </div>
           <div className="sg-field">
-            <span className="sg-field-label">目标（可选）</span>
-            <input className="sg-input" value={draft.cardGoal ?? ''} onChange={event => setDraft({ ...draft, cardGoal: event.target.value })} />
+            <span className="sg-field-label">描述（可选）</span>
+            <textarea className="sg-textarea" value={draft.cardDescription ?? ''} onChange={event => setDraft({ ...draft, cardDescription: event.target.value })} />
           </div>
           <div className="sg-field">
             <span className="sg-field-label">依赖卡 id（逗号分隔）</span>

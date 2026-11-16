@@ -102,10 +102,10 @@ export function layoutStatus(groups, options = {}) {
   return { positions, heads }
 }
 
-/** 组织一段可直接粘到新会话的开工 prompt；目标与验收标准由 agent 用工具读取。 */
+/** 组织一段可直接粘到新会话的开工 prompt；描述与验收标准由 agent 用工具读取。 */
 export function buildCardPrompt(scope, card) {
   return [
     `推进 scope「${scope.title || scope.id || '未命名 scope'}」（id: ${scope.id}）里的卡片「${card.title || card.id}」（id: ${card.id}）。`,
-    '先用 scope_get / card_get 读取它的目标、验收标准与 depends-on，再按验收标准实现；完成后把卡片置为 review 并停下，等我确认后再置 done。',
+    '先用 scope_get / card_get 读取它的描述、验收标准与 depends-on，再按验收标准实现；完成后把卡片置为 review 并停下，等我确认后再置 done。',
   ].join('\n')
 }

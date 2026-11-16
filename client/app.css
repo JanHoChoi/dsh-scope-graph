@@ -217,13 +217,6 @@
   overflow-wrap: anywhere;
 }
 
-.sg-goal {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--sg-ink-2);
-  overflow-wrap: anywhere;
-}
-
 .sg-meta-row {
   display: flex;
   align-items: center;
@@ -333,7 +326,7 @@
   transition: color 120ms ease;
 }
 
-.sg-card-goal {
+.sg-card-desc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -796,7 +789,7 @@
 .sg-dep-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 0; border: 0; background: transparent; cursor: pointer; color: inherit; text-align: left; }
 .sg-dep-name { font-size: 13px; color: var(--sg-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .sg-dep-body { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 10px 17px; }
-.sg-dep-goal { font-size: 12px; line-height: 1.6; color: var(--sg-ink-2); overflow-wrap: anywhere; }
+.sg-dep-desc { font-size: 12px; line-height: 1.6; color: var(--sg-ink-2); overflow-wrap: anywhere; }
 .sg-dep-row-tight { gap: 6px; }
 .sg-root-path-box { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--sg-line); border-radius: 8px; min-width: 0; }
 .sg-root-path-text { flex: 1 1 auto; font-size: 11px; color: var(--sg-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

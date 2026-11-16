@@ -48,6 +48,17 @@ test('derives blocked and ready from dependencies', () => withRoot(async root =>
   assert.equal(cards.find(card => card.id === 'second').ready, true)
 }))
 
+test('card description keeps multiple sentences and defaults to the title', () => withRoot(async root => {
+  await createScope(root, { id: 'demo', title: 'Demo' })
+  const created = await createCard(root, 'demo', { id: 'a', title: 'A' })
+  assert.equal(created.description, 'A')
+
+  const text = '第一句改动。\n第二句改动。'
+  await updateCard(root, 'demo', 'a', { description: text })
+  const { card } = await readCard(root, 'demo', 'a')
+  assert.equal(card.description, text)
+}))
+
 test('rejects dependency cycles', () => withRoot(async root => {
   await createScope(root, { id: 'demo', title: 'Demo' })
   await createCard(root, 'demo', { id: 'a', title: 'A' })
@@ -187,7 +198,7 @@ test('reads and validates 1000 cards', () => withRoot(async root => {
       `title: 卡片 ${index}`,
       'state: todo',
       'created: 2026-11-12T00:00:00.000Z',
-      `goal: 目标 ${index}`,
+      `description: 改动 ${index}`,
       'done-criteria: []',
       'depends-on: []',
       'notes: []',

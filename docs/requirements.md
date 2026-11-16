@@ -22,8 +22,8 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 
 ## 概念
 
-- **Scope**：一个可独立收敛的工作单元，有唯一 `goal`、一组 `done-criteria` 与一个状态，可归档。
-- **Card**：scope 内的最小可验收步骤，有唯一 `goal`、一组 `done-criteria`、状态与 `depends-on`；`done` 与 `dropped` 是唯一终态。
+- **Scope**：一个可独立收敛的工作单元，有标题、一组 `done-criteria` 与一个状态，可归档；scope 的目标由标题表达。
+- **Card**：scope 内的最小可验收步骤，有唯一 `description`、一组 `done-criteria`、状态与 `depends-on`；`done` 与 `dropped` 是唯一终态。
 - **Note**：一条当前事实的索引条目；正文可以是一个 Markdown 文件。
 - **派生状态**：`blocked`（存在未满足的上游）、`ready`（无未满足上游且状态为 `todo`）。
 
@@ -72,7 +72,6 @@ scope 归档时整个目录移动到 `archived/`，内部结构不变，`scope.y
 version: 1
 id: auth-refactor
 title: 登录模块重构
-goal: 把 token 刷新逻辑从 UI 层抽到 auth 服务，并补测试
 state: active            # active | paused | done | abandoned
 created: 2026-11-12T01:30:00+08:00
 done-criteria:
@@ -94,7 +93,7 @@ scope: auth-refactor
 title: 抽出 refreshToken 并补单测
 state: doing             # todo | doing | review | done | dropped
 created: 2026-11-12T01:30:00+08:00
-goal: 把 refreshToken 从 view-logic 迁到 logic/auth 并覆盖过期与并发
+description: 把 refreshToken 从 view-logic 迁到 logic/auth 并覆盖过期与并发
 done-criteria:
   - refreshToken 不再被 UI 层直接调用
   - 新增 3 个单测，覆盖过期与并发
@@ -104,6 +103,8 @@ notes:
   - 决策：用事件回调而不是 Promise；原因是现有调用方都是事件驱动。
   - file: refresh-token-decision.md
 ```
+
+`description` 描述这张卡要改成什么样，可以写多句；`title` 只作短名，出现在卡片图与列表里。改动清单、涉及文件与实现方案仍写 notes。
 
 ### notes 条目
 
@@ -256,7 +257,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件；服务端只允许打开 root 内的普通文件，越界或不存在时报错且不启动应用。
 - scope 的「新建卡片」入口只出现在卡片图（空态与「新建下游卡片」占位块）；scope 头部元信息行只保留「写 note」。
 - `review` 状态的卡片在详情标题行显示「确认完成」按钮（打勾图标），点击后置为 `done`；scope 头部显示待确认卡片数量。
-- 卡片详情的依赖关系左右分栏（左上游、右下游，窄宽折行）；点击上游/下游行就地展开目标与摘要，并提供「打开详情」入口，不直接跳转。
+- 卡片详情的依赖关系左右分栏（左上游、右下游，窄宽折行）；点击上游/下游行就地展开描述与摘要，并提供「打开详情」入口，不直接跳转。
 - 卡片状态切换用标题行三个图标按钮完成：开始（`todo` → `doing`，上游未完成时置灰）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`，有未完成下游时置灰）。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；`dropped` 卡片可恢复为 `todo`（开始位置变成恢复按钮，对标 scope 的 `abandoned` → `active`）；其余反向迁移界面不提供。
 - 已归档 scope 以中性 `archived` 标记取代状态 pill 与状态色；左栏归档项只显示单行标题（溢出省略，悬停显示完整标题），不再重复卡片数与 `archived` 文字。归档与否由 `archived` 标志派生。
 - scope 与卡片的状态文本都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
@@ -267,7 +268,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - scope 的 `⋯` 菜单已移除；新建 scope 与选择数据目录只在左侧栏提供入口。
 - 已归档 scope 的删除入口使用垃圾桶图标并染危险色，保留二次确认；删除后该 scope 的卡片与 notes 一并移除。
 - 左下角 doctor 校验整个 root；scope 标题栏的 doctor 只校验当前 scope，两份报告分别保留，标题区分「全部」与「当前 scope」。
-- v1 只注册一个左侧栏条目与一个主区面板，不注册更多入口；不做拖拽排版、甘特图与复杂筛选。`n- 新建入口只有三种：无依赖新建、每张活跃卡的「新建前置」与「新建后置」；前置创建是“建卡 + 补当前卡依赖”两步写，第二步失败时提示手动补边。`n- 状态视图按 `depends-on` 派生分组为可开始、进行中、等待前置；两种视图都走 React Flow、共用同一个卡片组件（同样支持平移/缩放/拖拽），状态视图不画依赖边；视图选择只影响展示，不改变数据。`n- DAG 视图渲染 root 下全部卡片（含 done / dropped，置灰显示），依赖关系完整可见；状态视图仍把已完结收进折叠区。`n- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及「先读 scope_get / card_get、完成后置 review」的约定，不复制目标与验收标准；每张卡（含 done）悬停都可新建前置 / 后置；对 done 卡新建前置后，它及其仍为 done 的下游链回退为 doing，避免出现“新前置未完成但下游已完成”。
+- v1 只注册一个左侧栏条目与一个主区面板，不注册更多入口；不做拖拽排版、甘特图与复杂筛选。`n- 新建入口只有三种：无依赖新建、每张活跃卡的「新建前置」与「新建后置」；前置创建是“建卡 + 补当前卡依赖”两步写，第二步失败时提示手动补边。`n- 状态视图按 `depends-on` 派生分组为可开始、进行中、等待前置；两种视图都走 React Flow、共用同一个卡片组件（同样支持平移/缩放/拖拽），状态视图不画依赖边；视图选择只影响展示，不改变数据。`n- DAG 视图渲染 root 下全部卡片（含 done / dropped，置灰显示），依赖关系完整可见；状态视图仍把已完结收进折叠区。`n- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及「先读 scope_get / card_get、完成后置 review」的约定，不复制描述与验收标准；每张卡（含 done）悬停都可新建前置 / 后置；对 done 卡新建前置后，它及其仍为 done 的下游链回退为 doing，避免出现“新前置未完成但下游已完成”。
 
 ## 校验
 
