@@ -70,6 +70,7 @@ const ICON_PATHS = {
   'chevron-down': ['m6 9 6 6 6-6'],
   'chevron-left': ['m15 18-6-6 6-6'],
   'chevron-right': ['m9 18 6-6-6-6'],
+  'edit-2': ['M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'],
   folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
   network: [
     { type: 'rect', attrs: { x: '16', y: '16', width: '6', height: '6', rx: '1' } },
@@ -125,6 +126,7 @@ const ICONS = {
   quote: size => svgIcon(size, ICON_PATHS['text-align-start']),
   check: size => svgIcon(size, ICON_PATHS.check),
   clipboard: size => svgIcon(size, ICON_PATHS.clipboard),
+  edit: size => svgIcon(size, ICON_PATHS['edit-2']),
   trash: size => svgIcon(size, ICON_PATHS.trash),
   archive: size => svgIcon(size, ICON_PATHS.archive),
   pause: size => svgIcon(size, ICON_PATHS.pause),
@@ -222,7 +224,7 @@ async function copyText(text) {
 }
 
 function FlowCard({ data }) {
-  const { scope, card, settled, selected, onOpen, onHover, onPredecessor, onSuccessor } = data
+  const { scope, card, settled, selected, onOpen, onHover, onEdit, onPredecessor, onSuccessor } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
   const depCount = (card['depends-on'] ?? []).length
@@ -264,10 +266,22 @@ function FlowCard({ data }) {
           <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
         </div>
         <div className="sg-card-title">{title}</div>
-        {card.description ? <div className="sg-card-desc">{card.description}</div> : null}
+        {card.description && card.description !== title ? <div className="sg-card-desc">{card.description}</div> : null}
         <div className="sg-card-footer">
           <span className="sg-card-dep">{`前置 ${depCount}`}</span>
           <span className="sg-card-spacer" />
+          <button
+            type="button"
+            className={cx('sg-card-prompt', 'nodrag', 'nopan')}
+            title="编辑标题与描述"
+            aria-label="编辑标题与描述"
+            onClick={event => {
+              event.stopPropagation()
+              onEdit(card.id)
+            }}
+          >
+            {ICONS.edit(11)}
+          </button>
           <button
             type="button"
             className={cx('sg-card-prompt', 'nodrag', 'nopan', copyState !== 'idle' && copyState === 'copied' && 'is-done')}
@@ -426,6 +440,7 @@ function ScopeBoard(props) {
       selected: card.id === selectedCardId,
       onOpen: openCard,
       onHover: setHoveredCardId,
+      onEdit: openEditCard,
       onPredecessor: cardId => openNewCard('predecessor', cardId),
       onSuccessor: cardId => openNewCard('successor', cardId),
     },
@@ -489,6 +504,7 @@ function ScopeBoard(props) {
             selected: card.id === selectedCardId,
             onOpen: openCard,
             onHover: setHoveredCardId,
+            onEdit: openEditCard,
             onPredecessor: cardId => openNewCard('predecessor', cardId),
             onSuccessor: cardId => openNewCard('successor', cardId),
           },
@@ -652,6 +668,35 @@ function ScopeBoard(props) {
     const prefill = relation === 'successor' ? anchorId : ''
     setDraft({ cardDeps: prefill })
     setDialog({ kind: 'newCard', relation, anchorId })
+  }
+
+  function openEditCard(cardId) {
+    const target = cards.find(item => item.id === cardId)
+    if (target === undefined) return
+    setDraft({
+      editCardTitle: target.title ?? '',
+      editCardDescription: target.description ?? '',
+    })
+    setDialog({ kind: 'editCard', anchorId: cardId })
+  }
+
+  async function submitEditCard() {
+    const title = (draft.editCardTitle ?? '').trim()
+    const description = (draft.editCardDescription ?? '').trim()
+    if (title === '') {
+      setActionError('标题不能为空')
+      return
+    }
+    const updated = await call('card_update', {
+      scope: current.id,
+      card: dialog.anchorId,
+      title,
+      description: description === '' ? title : description,
+    })
+    if (updated) {
+      setDialog(null)
+      setDraft({})
+    }
   }
 
   function startNewScope() {
@@ -1424,6 +1469,29 @@ function ScopeBoard(props) {
           <div className="sg-dialog-actions">
             <button type="button" className="sg-button" onClick={close}>取消</button>
             <button type="button" className="sg-button sg-button-primary" disabled={busy} onClick={submitNewScope}>创建</button>
+          </div>
+        </div>
+      )
+    } else if (dialog.kind === 'editCard') {
+      content = (
+        <div className="sg-dialog">
+          {titleRow('编辑卡片', 'id 不可修改')}
+          <div className="sg-field">
+            <span className="sg-field-label">id</span>
+            <div className="sg-static-field">{dialog.anchorId}</div>
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">标题</span>
+            <input className="sg-input" value={draft.editCardTitle ?? ''} onChange={event => setDraft({ ...draft, editCardTitle: event.target.value })} />
+          </div>
+          <div className="sg-field">
+            <span className="sg-field-label">描述</span>
+            <textarea className="sg-textarea" value={draft.editCardDescription ?? ''} onChange={event => setDraft({ ...draft, editCardDescription: event.target.value })} />
+          </div>
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className="sg-dialog-actions">
+            <button type="button" className="sg-button" onClick={close}>取消</button>
+            <button type="button" className="sg-button sg-button-primary" disabled={busy} onClick={submitEditCard}>保存</button>
           </div>
         </div>
       )
