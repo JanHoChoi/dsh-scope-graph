@@ -1035,7 +1035,6 @@ function ScopeBoard(props) {
   function detailView(cardItem) {
     const upstream = cards.filter(item => item.error === undefined && (cardItem['depends-on'] ?? []).includes(item.id))
     const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id))
-    const criteria = cardItem['done-criteria'] ?? []
     const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
     const openUpstream = upstream.filter(item => item.state !== 'done').length
     const cardStateLabel = CARD_LABELS[cardItem.state] || cardItem.state
@@ -1071,7 +1070,7 @@ function ScopeBoard(props) {
               <div className="sg-hint">描述</div>
               <div className="sg-dep-desc">{item.description || '未填写'}</div>
               <div className="sg-row-tight">
-                <span className="sg-hint">{`验收 ${(item['done-criteria'] ?? []).length} 条 · ${(item.notes ?? []).length} 条 note`}</span>
+                <span className="sg-hint">{`${(item.notes ?? []).length} 条 note`}</span>
                 <span className="sg-spacer" />
                 <button type="button" className="sg-crumb-button sg-crumb-accent" onClick={() => openCard(item.id)}>
                   打开详情{ICONS.chevronRight(10)}
@@ -1124,7 +1123,6 @@ function ScopeBoard(props) {
           </div>
           <div className="sg-meta-row">
             <span className="sg-file-chip">{cardItem.id}</span>
-            {metaText(`验收 ${criteria.length} 条`)}
             {metaText(`${(cardItem.notes ?? []).length} 条 note`)}
             {metaText(`上游 ${upstream.length} · 下游 ${downstream.length}`)}
           </div>
@@ -1133,17 +1131,6 @@ function ScopeBoard(props) {
           <div className="sg-detail-section">
             <div className="sg-detail-label">描述</div>
             <div className="sg-detail-text">{cardItem.description || '未填写'}</div>
-          </div>
-          <div className="sg-detail-section">
-            <div className="sg-detail-label">验收标准</div>
-            {criteria.length === 0
-              ? <div className="sg-hint">没有验收标准。</div>
-              : criteria.map((criterion, index) => (
-                <div key={index} className="sg-dep-row sg-dep-row-tight">
-                  <span className="sg-tiny-dot" />
-                  <span className="sg-detail-text">{criterion}</span>
-                </div>
-              ))}
           </div>
           <div className="sg-detail-section">
             <div className="sg-detail-label">依赖关系</div>

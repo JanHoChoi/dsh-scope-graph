@@ -22,7 +22,7 @@ const CONVENTIONS = `## Scope Graph
 规则：
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
 - 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
-- state 只写真实状态；done 仅当 done-criteria 全部满足。
+- state 只写真实状态；done 只在人确认后写，没有自动判据。
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。

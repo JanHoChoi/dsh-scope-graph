@@ -199,7 +199,6 @@ test('reads and validates 1000 cards', () => withRoot(async root => {
       'state: todo',
       'created: 2026-11-12T00:00:00.000Z',
       `description: 改动 ${index}`,
-      'done-criteria: []',
       'depends-on: []',
       'notes: []',
       '',
@@ -210,6 +209,15 @@ test('reads and validates 1000 cards', () => withRoot(async root => {
   assert.equal(state.scopes[0].cards.length, 1000)
   const report = await doctor(root)
   assert.deepEqual(report.errors, [])
+}))
+
+test('scopes and cards no longer write done-criteria', () => withRoot(async root => {
+  const scope = await createScope(root, { id: 'demo', title: 'Demo', 'done-criteria': ['旧字段被丢弃'] })
+  const card = await createCard(root, 'demo', { id: 'a', title: 'A', 'done-criteria': ['旧字段被丢弃'] })
+  assert.equal('done-criteria' in scope, false)
+  assert.equal('done-criteria' in card, false)
+  const cardText = await readFile(join(root, 'scopes/demo/cards/a.yaml'), 'utf8')
+  assert.equal(cardText.includes('done-criteria'), false)
 }))
 
 test('updates a note owned by the same target', () => withRoot(async root => {

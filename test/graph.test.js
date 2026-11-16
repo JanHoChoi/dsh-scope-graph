@@ -75,7 +75,7 @@ import { buildCardPrompt } from '../client/graph.js'
 
 test('buildCardPrompt only carries scope/card ids and the review gate', () => {
   const scope = { id: 's1', title: '登录重构' }
-  const target = { id: 'c1', title: '迁移 refresh', description: '覆盖并发', state: 'todo', 'depends-on': ['a'], 'done-criteria': ['有单测'] }
+  const target = { id: 'c1', title: '迁移 refresh', description: '覆盖并发', state: 'todo', 'depends-on': ['a'] }
   const prompt = buildCardPrompt(scope, target)
   assert.match(prompt, /登录重构/)
   assert.match(prompt, /s1/)

@@ -13,7 +13,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 以下能力永久不做，也不是 v1 之后的计划：
 
 - 多人协作与远程共享。
-- 自动拆卡、自动写验收标准。
+- 自动拆卡、自动判定卡片是否完成。
 - 自动执行或定时执行卡片。
 - 跨工作区统一图。
 - 跨 scope 依赖。
@@ -22,8 +22,8 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 
 ## 概念
 
-- **Scope**：一个可独立收敛的工作单元，有标题、一组 `done-criteria` 与一个状态，可归档；scope 的目标由标题表达。
-- **Card**：scope 内的最小可验收步骤，有唯一 `description`、一组 `done-criteria`、状态与 `depends-on`；`done` 与 `dropped` 是唯一终态。
+- **Scope**：一个可独立收敛的工作单元，有标题与一个状态，可归档；scope 的目标由标题表达。
+- **Card**：scope 内的最小可验收步骤，有唯一 `description`、状态与 `depends-on`；`done` 与 `dropped` 是唯一终态。
 - **Note**：一条当前事实的索引条目；正文可以是一个 Markdown 文件。
 - **派生状态**：`blocked`（存在未满足的上游）、`ready`（无未满足上游且状态为 `todo`）。
 
@@ -74,8 +74,6 @@ id: auth-refactor
 title: 登录模块重构
 state: active            # active | paused | done | abandoned
 created: 2026-11-12T01:30:00+08:00
-done-criteria:
-  - 登录、刷新、登出三条链路都有测试
 non-goals:
   - 不改服务端协议
 notes:
@@ -94,9 +92,6 @@ title: 抽出 refreshToken 并补单测
 state: doing             # todo | doing | review | done | dropped
 created: 2026-11-12T01:30:00+08:00
 description: 把 refreshToken 从 view-logic 迁到 logic/auth 并覆盖过期与并发
-done-criteria:
-  - refreshToken 不再被 UI 层直接调用
-  - 新增 3 个单测，覆盖过期与并发
 depends-on:
   - token-service-extract
 notes:
@@ -104,7 +99,7 @@ notes:
   - file: refresh-token-decision.md
 ```
 
-`description` 描述这张卡要改成什么样，可以写多句；`title` 只作短名，出现在卡片图与列表里。改动清单、涉及文件与实现方案仍写 notes。
+`description` 描述这张卡要改成什么样，可以写多句；`title` 只作短名，出现在卡片图与列表里。改动清单、涉及文件与实现方案仍写 notes。卡片没有独立的验收标准字段：`description` 是“做成什么样”的唯一家，验收由人对照它判断。
 
 ### notes 条目
 
@@ -142,7 +137,7 @@ notes:
 | `todo` | 尚未开始 |
 | `doing` | 正在推进 |
 | `review` | 已提交，等待确认 |
-| `done` | 已完成，`done-criteria` 全部满足 |
+| `done` | 已完成，人已确认 |
 | `dropped` | 不做了 |
 
 约定的推进路径是 `todo → doing → review → done`，但插件不阻止跳转。`blocked` 与 `ready` 由 `depends-on` 派生，不写入文件。依赖满足的判定：上游状态为 `done`。
@@ -188,7 +183,7 @@ notes:
 
 工具不区分“仅人”与“允许 agent”的动作；确认点由静态约定段与 `GUIDE.md` 的 `workflow` 节承载。默认约定：
 
-- 卡片完成是“提交待确认”：agent 最多把卡片置为 `review` 并停止；人确认后，agent 才可以置为 `done`。确认的前提是 `done-criteria` 全部满足。
+- 卡片完成是“提交待确认”：agent 最多把卡片置为 `review` 并停止；人确认后，agent 才可以置为 `done`。确认没有任何自动判据，由人对照 `description` 判断。
 - 一条用户指令默认只推进一张卡。“从 X 开始”表示把 X 做到 `review`；“继续”表示确认上一张并推进下一张；只有人明确说“不用确认”“一路做完”时才允许连续推进。
 - 新建 scope 或开始一轮优化前，先确认目标、范围与是否建卡；目标含糊时先问清，不替人推断方向，也不先做审计或计划再让人接受。
 - 提交的回复包含改动、证据、否掉的方案、下一张卡与风险；未确认前不触碰下游卡。
@@ -218,7 +213,7 @@ notes:
 规则：
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
 - 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
-- state 只写真实状态；done 仅当 done-criteria 全部满足。
+- state 只写真实状态；done 只在人确认后写，没有自动判据。
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
@@ -272,7 +267,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 新建入口只有三种：无依赖新建、每张活跃卡的「新建前置」与「新建后置」；前置创建是“建卡 + 补当前卡依赖”两步写，第二步失败时提示手动补边。
 - 状态视图按 `depends-on` 派生分组为可开始、进行中、等待前置；两种视图都走 React Flow、共用同一个卡片组件（同样支持平移/缩放/拖拽），状态视图不画依赖边；视图选择只影响展示，不改变数据。
 - DAG 视图渲染 root 下全部卡片（含 done / dropped，置灰显示），依赖关系完整可见；状态视图仍把已完结收进折叠区。
-- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及「先读 scope_get / card_get、完成后置 review」的约定，不复制描述与验收标准；每张卡（含 done）悬停都可新建前置 / 后置；对 done 卡新建前置后，它及其仍为 done 的下游链回退为 doing，避免出现“新前置未完成但下游已完成”。
+- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及「先读 scope_get / card_get、完成后置 review」的约定，不复制描述；每张卡（含 done）悬停都可新建前置 / 后置；对 done 卡新建前置后，它及其仍为 done 的下游链回退为 doing，避免出现“新前置未完成但下游已完成”。
 - 卡片节点底部右侧固定两个图标按钮：编辑（铅笔）与复制 prompt（剪贴板）。编辑弹窗可改标题与 `description`，`id` 只读，保存走 `card_update`。
 
 ## 校验

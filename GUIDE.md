@@ -13,11 +13,11 @@
 └─ archived/<scope-id>/...
 ```
 
-`scope.yaml` 字段：`version`、`id`、`title`、`state`、`created`、`done-criteria`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
+`scope.yaml` 字段：`version`、`id`、`title`、`state`、`created`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
 
-`card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`description`、`done-criteria`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。
+`card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`description`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。
 
-卡片 `description` 说明要改成什么样，可以写多句；`title` 只作短名。改动清单与实现方案写 notes。
+卡片 `description` 说明要改成什么样，可以写多句；`title` 只作短名。改动清单与实现方案写 notes。卡片没有验收标准字段，`description` 就是验收依据，由人判断。
 
 `depends-on` 只引用同一 scope 的卡片；图必须无环。依赖满足的条件是上游为 `done`。
 
@@ -48,7 +48,7 @@ notes 条目有三种形式：
 
 ## workflow
 
-卡片完成是“提交待确认”：agent 最多把卡片状态置为 `review` 并停下；人确认后，agent 才可以置为 `done`。确认的前提是 `done-criteria` 已经全部满足。
+卡片完成是“提交待确认”：agent 最多把卡片状态置为 `review` 并停下；人确认后，agent 才可以置为 `done`。确认没有自动判据，由人对照 `description` 判断。
 
 一条用户指令默认只推进一张卡：
 
