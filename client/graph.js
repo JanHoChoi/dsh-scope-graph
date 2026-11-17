@@ -43,7 +43,7 @@ export function layoutCards(cards, options = {}) {
   graph.setDefaultEdgeLabel(() => ({}))
   graph.setGraph({
     rankdir: options.rankdir ?? 'LR',
-    nodesep: options.nodesep ?? 24,
+    nodesep: options.nodesep ?? 40,
     ranksep: options.ranksep ?? 52,
     marginx: 9,
     marginy: 9,
@@ -100,7 +100,7 @@ export function doneChain(cards, rootId) {
 export function layoutStatus(groups, options = {}) {
   const columnGap = options.columnGap ?? 64
   const headerHeight = options.headerHeight ?? 40
-  const rowGap = options.rowGap ?? 32
+  const rowGap = options.rowGap ?? 40
   const positions = new Map()
   const heads = []
   const keys = ['ready', 'doing', 'blocked']

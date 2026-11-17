@@ -610,6 +610,55 @@
   color: var(--sg-error);
 }
 
+/* 悬停快捷条：外层留 6px 触发带，保证从卡片移到按钮不掉悬停。 */
+.sg-card-quick {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 4;
+  padding-top: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 120ms ease;
+}
+
+.sg-flow-card:hover .sg-card-quick,
+.sg-flow-card:focus-within .sg-card-quick {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sg-card-quick-surface {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sg-rule);
+  border-radius: 7px;
+  background: var(--sg-bg);
+  box-shadow: var(--sg-shadow);
+  white-space: nowrap;
+}
+
+.sg-quick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  cursor: pointer;
+  border: 0px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sg-ink-3);
+  font-size: 11px;
+}
+
+.sg-quick-action:hover {
+  background: var(--sg-hover);
+  color: var(--sg-ink);
+}
+
 /* 史行：终态卡只留状态图标与标题，靠位置表达依赖关系。 */
 .sg-stub {
   display: flex;

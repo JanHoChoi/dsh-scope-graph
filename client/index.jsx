@@ -207,9 +207,31 @@ function useCopyFeedback() {
   return [state, copy]
 }
 
+/** 悬停快捷条：新建上游 / 下游，浮在卡片下方，不占节点高度。 */
+function QuickActions({ cardId, onUpstream, onDownstream }) {
+  const run = handler => event => {
+    event.stopPropagation()
+    handler(cardId)
+  }
+  return (
+    <div className="sg-card-quick nodrag nopan">
+      <div className="sg-card-quick-surface">
+        <button type="button" className="sg-quick-action" title="新建上游卡片" onClick={run(onUpstream)}>
+          {ICONS.plus(10)}
+          上游
+        </button>
+        <button type="button" className="sg-quick-action" title="新建下游卡片" onClick={run(onDownstream)}>
+          {ICONS.plus(10)}
+          下游
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** 完整卡节点：状态行、标题、描述与卡内操作。 */
 function CardNode({ data }) {
-  const { scope, card, selected, onOpen, onHover, onEdit } = data
+  const { scope, card, selected, onOpen, onHover, onEdit, onUpstream, onDownstream } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
   const depCount = (card['depends-on'] ?? []).length
@@ -272,6 +294,7 @@ function CardNode({ data }) {
           </button>
         </div>
       </div>
+      <QuickActions cardId={card.id} onUpstream={onUpstream} onDownstream={onDownstream} />
       <Handle type="source" position={Position.Right} className="sg-flow-handle" />
     </div>
   )
@@ -279,7 +302,7 @@ function CardNode({ data }) {
 
 /** 终态卡的史行：只留状态图标与标题，点击进详情。 */
 function StubNode({ data }) {
-  const { card, selected, onOpen, onHover } = data
+  const { card, selected, onOpen, onHover, onUpstream, onDownstream } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const label = CARD_LABELS[card.state] || card.state
   const title = card.title || card.id
@@ -296,6 +319,7 @@ function StubNode({ data }) {
         <span className="sg-stub-icon" style={{ color }}>{card.state === 'dropped' ? ICONS.close(11) : ICONS.check(11)}</span>
         <span className="sg-stub-title">{title}</span>
       </button>
+      <QuickActions cardId={card.id} onUpstream={onUpstream} onDownstream={onDownstream} />
       <Handle type="source" position={Position.Right} className="sg-flow-handle" />
     </div>
   )
@@ -456,6 +480,8 @@ function ScopeBoard(props) {
         onOpen: openCard,
         onHover: setHoveredCardId,
         onEdit: openEditCard,
+        onUpstream: cardId => openNewCard('predecessor', cardId),
+        onDownstream: cardId => openNewCard('successor', cardId),
       },
     }
   }), [flowSignature, current?.id, selectedCardId, nodePositions])
@@ -516,6 +542,8 @@ function ScopeBoard(props) {
             onOpen: openCard,
             onHover: setHoveredCardId,
             onEdit: openEditCard,
+            onUpstream: cardId => openNewCard('predecessor', cardId),
+            onDownstream: cardId => openNewCard('successor', cardId),
           },
         })
       }
