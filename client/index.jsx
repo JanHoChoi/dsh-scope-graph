@@ -2,7 +2,7 @@ import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
 import { Handle, MiniMap, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { buildCardPrompt, doneChain, groupCards, layoutCards, layoutStatus, NODE_SIZE, nodeSize, withDependency } from './graph.js'
+import { buildCardPrompt, cardNodeSignature, doneChain, groupCards, layoutCards, layoutStatus, NODE_SIZE, nodeSize, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -463,6 +463,7 @@ function ScopeBoard(props) {
   }, [current?.id, flowSignature])
 
   const dagCards = cards.filter(item => item.error === undefined)
+  const nodeSignature = cardNodeSignature(dagCards, current?.title)
   const dagLayout = React.useMemo(() => layoutCards(dagCards, { sizeOf: nodeSize }), [flowSignature])
   const dagNodes = React.useMemo(() => dagCards.map(card => {
     const size = nodeSize(card)
@@ -484,7 +485,7 @@ function ScopeBoard(props) {
         onDownstream: cardId => openNewCard('successor', cardId),
       },
     }
-  }), [flowSignature, current?.id, selectedCardId, nodePositions])
+  }), [nodeSignature, flowSignature, current?.id, selectedCardId, nodePositions])
   const dagEdges = React.useMemo(() => {
     const highlight = hoveredCardId || selectedCardId || focusedCardId
     const edges = []
@@ -549,7 +550,7 @@ function ScopeBoard(props) {
       }
     }
     return [...heads, ...nodes]
-  }, [flowSignature, selectedCardId, statusNodePositions, current?.id])
+  }, [nodeSignature, flowSignature, selectedCardId, statusNodePositions, current?.id])
 
   // 打开图时保持 1.0 的阅读比例：整图放得下就居中，放不下就从左上开始，先读第一列。
   useEffect(() => {

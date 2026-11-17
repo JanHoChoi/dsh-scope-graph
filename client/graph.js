@@ -114,6 +114,24 @@ export function layoutStatus(groups, options = {}) {
   return { positions, heads }
 }
 
+/**
+ * 卡片节点渲染字段的指纹：标题、描述、状态、上游数与 notes 数任一变化都会换出新值。
+ * 绘制层按指纹缓存节点数组，漏掉字段会让画布停在旧内容。
+ */
+export function cardNodeSignature(cards, scopeTitle = '') {
+  return JSON.stringify([
+    scopeTitle,
+    cards.map(card => [
+      card.id,
+      card.state,
+      card.title,
+      card.description,
+      (card['depends-on'] ?? []).length,
+      (card.notes ?? []).length,
+    ]),
+  ])
+}
+
 /** 组织一段可直接粘到新会话的开工 prompt；描述由 agent 用工具读取。 */
 export function buildCardPrompt(scope, card) {
   return [

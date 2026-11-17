@@ -71,7 +71,24 @@ test('status layout puts groups in columns with headers', () => {
 })
 
 
-import { buildCardPrompt } from '../client/graph.js'
+import { buildCardPrompt, cardNodeSignature } from '../client/graph.js'
+
+test('cardNodeSignature changes for every field the card node renders', () => {
+  const base = [{ id: 'a', state: 'todo', title: '甲', description: '旧描述', 'depends-on': [], notes: [] }]
+  const signature = cardNodeSignature(base, '演示 scope')
+  assert.equal(cardNodeSignature(base, '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature([{ ...base[0], description: '新描述' }], '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature([{ ...base[0], title: '乙' }], '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature([{ ...base[0], state: 'doing' }], '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature([{ ...base[0], 'depends-on': ['b'] }], '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature([{ ...base[0], notes: [{ file: 'x.md' }] }], '演示 scope'), signature)
+  assert.notEqual(cardNodeSignature(base, '另一个 scope'), signature)
+})
+
+test('cardNodeSignature ignores object identity so polling can reuse cached nodes', () => {
+  const cards = [{ id: 'a', state: 'todo', title: '甲', description: '描述', 'depends-on': ['b'], notes: [] }]
+  assert.equal(cardNodeSignature(cards.map(item => ({ ...item })), '演示 scope'), cardNodeSignature(cards, '演示 scope'))
+})
 
 test('buildCardPrompt only carries scope/card ids and the review gate', () => {
   const scope = { id: 's1', title: '登录重构' }
