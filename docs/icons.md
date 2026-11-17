@@ -36,6 +36,8 @@
 | 归档 | `archive` | `archive` | lucide 原创，ISC |
 | 暂停 | `pause` | `pause` | lucide 原创，ISC |
 | 恢复 | `play` | `play` | lucide 原创，ISC |
+| 适应画布 | `fit` | `maximize` | Feather 衍生，MIT |
+| 缩小 | `minus` | `minus` | Feather 衍生，MIT |
 
 ## 许可
 
@@ -57,7 +59,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-以下图标衍生自 Feather 项目，按 MIT 许可使用：`check`、`chevron-down`、`chevron-left`、`chevron-right`、`edit-2`、`plus`、`trash`、`x`。
+以下图标衍生自 Feather 项目，按 MIT 许可使用：`check`、`chevron-down`、`chevron-left`、`chevron-right`、`edit-2`、`maximize`、`minus`、`plus`、`trash`、`x`。
 
 ```text
 The MIT License (MIT)

@@ -1,8 +1,8 @@
 import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
-import { Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
+import { Handle, MiniMap, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { buildCardPrompt, doneChain, groupCards, layoutCards, layoutStatus, withDependency } from './graph.js'
+import { buildCardPrompt, doneChain, groupCards, layoutCards, layoutStatus, NODE_SIZE, nodeSize, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -35,7 +35,7 @@ const SCOPE_COLORS = {
 }
 const ACCENT = 'var(--dsw-alias-state-business-primary)'
 const DUAL_PANE_MIN = 880
-const CARD = { width: 170, height: 118, lane: 188, laneGap: 28, cardGap: 32, pad: 9, head: 22, tile: 88, minHeight: 200 }
+const DETAIL_SPLIT_MIN = 1040
 const PANEL_ID = 'scope-graph'
 const PANEL_TITLE = 'dsh-scope-graph'
 const SIDEBAR_ORDER = 5
@@ -72,6 +72,8 @@ const ICON_PATHS = {
   'chevron-right': ['m9 18 6-6-6-6'],
   'edit-2': ['M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'],
   folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+  maximize: ['M8 3H5a2 2 0 0 0-2 2v3', 'M21 8V5a2 2 0 0 0-2-2h-3', 'M3 16v3a2 2 0 0 0 2 2h3', 'M16 21h3a2 2 0 0 0 2-2v-3'],
+  minus: ['M5 12h14'],
   network: [
     { type: 'rect', attrs: { x: '16', y: '16', width: '6', height: '6', rx: '1' } },
     { type: 'rect', attrs: { x: '2', y: '16', width: '6', height: '6', rx: '1' } },
@@ -131,24 +133,8 @@ const ICONS = {
   archive: size => svgIcon(size, ICON_PATHS.archive),
   pause: size => svgIcon(size, ICON_PATHS.pause),
   play: size => svgIcon(size, ICON_PATHS.play),
-}
-
-function pill(text, color, options = {}) {
-  const solid = options.solid === true
-  return (
-    <span
-      className="sg-pill"
-      style={{
-        color,
-        border: `1px solid ${muted(color, solid ? 40 : 55)}`,
-        background: solid ? muted(color, 14) : 'transparent',
-      }}
-      title={options.title}
-    >
-      {options.dot === true ? <span className="sg-pill-dot" style={{ background: color }} /> : null}
-      {text}
-    </span>
-  )
+  fit: size => svgIcon(size, ICON_PATHS.maximize),
+  minus: size => svgIcon(size, ICON_PATHS.minus),
 }
 
 function statusDot(color, size = 5) {
@@ -183,25 +169,6 @@ const STATUS_COLORS = {
 
 let rememberedGraphView = 'dag'
 
-function CardActions({ cardId, onPredecessor, onSuccessor }) {
-  const stop = handler => event => {
-    event.stopPropagation()
-    handler(cardId)
-  }
-  return (
-    <div className="sg-card-actions nodrag nopan">
-      <button type="button" className="sg-card-action" title="新建前置卡片" onClick={stop(onPredecessor)}>
-        {ICONS.plus(10)}
-        <span>前置</span>
-      </button>
-      <button type="button" className="sg-card-action" title="新建后置卡片" onClick={stop(onSuccessor)}>
-        {ICONS.plus(10)}
-        <span>后置</span>
-      </button>
-    </div>
-  )
-}
-
 /** 写剪贴板：优先 clipboard API，失败退回 textarea + execCommand。 */
 async function copyText(text) {
   try {
@@ -223,32 +190,39 @@ async function copyText(text) {
   }
 }
 
-function FlowCard({ data }) {
-  const { scope, card, settled, selected, onOpen, onHover, onEdit, onPredecessor, onSuccessor } = data
+/** 复制反馈：返回当前状态与一个复制函数，超时后自动回到 idle。 */
+function useCopyFeedback() {
+  const [state, setState] = useState('idle')
+  const timer = useRef(null)
+  useEffect(() => () => {
+    if (timer.current !== null) clearTimeout(timer.current)
+  }, [])
+  const copy = async text => {
+    const copied = await copyText(text)
+    setState(copied ? 'copied' : 'failed')
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setState('idle'), 1600)
+    return copied
+  }
+  return [state, copy]
+}
+
+/** 完整卡节点：状态行、标题、描述与卡内操作。 */
+function CardNode({ data }) {
+  const { scope, card, selected, onOpen, onHover, onEdit } = data
   const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
   const title = card.title || card.id
   const depCount = (card['depends-on'] ?? []).length
-  const tooltip = typeof card.description === 'string' && card.description !== '' && card.description !== card.title
-    ? `${title}\n${card.description}`
-    : title
-  const [copyState, setCopyState] = useState('idle')
-  const copyTimer = useRef(null)
-  useEffect(() => () => {
-    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
-  }, [])
-  const copyPrompt = async (event) => {
-    event.stopPropagation()
-    const copied = await copyText(buildCardPrompt(scope ?? {}, card))
-    setCopyState(copied ? 'copied' : 'failed')
-    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
-    copyTimer.current = setTimeout(() => setCopyState('idle'), 1600)
-  }
+  const description = typeof card.description === 'string' && card.description !== title ? card.description : ''
+  const tooltip = description === '' ? title : `${title}\n${description}`
+  const [copyState, copy] = useCopyFeedback()
   const copyLabel = copyState === 'copied' ? '已复制 prompt' : copyState === 'failed' ? '复制失败' : '复制 prompt'
   return (
     <div className="sg-flow-card" onMouseEnter={() => onHover(card.id)} onMouseLeave={() => onHover('')}>
       <Handle type="target" position={Position.Left} className="sg-flow-handle" />
       <div
-        className={cx('sg-card', selected && 'is-selected', settled && 'is-settled')}
+        className={cx('sg-card', (card.state === 'doing' || card.state === 'review') && 'is-current', selected && 'is-selected')}
+        style={{ '--sg-tone': color }}
         role="button"
         tabIndex={0}
         aria-label={`${card.id}，${CARD_LABELS[card.state] || card.state}`}
@@ -261,18 +235,20 @@ function FlowCard({ data }) {
         }}
       >
         <div className="sg-card-top">
+          <span className="sg-card-state" style={{ color }}>
+            {statusDot(color, 6)}
+            {CARD_LABELS[card.state] || card.state}
+          </span>
           <span className="sg-card-id">{card.id}</span>
-          {statusDot(color, 5)}
-          <span className="sg-card-state" style={{ color }}>{CARD_LABELS[card.state] || card.state}</span>
         </div>
         <div className="sg-card-title">{title}</div>
-        {card.description && card.description !== title ? <div className="sg-card-desc">{card.description}</div> : null}
+        <div className="sg-card-desc">{description}</div>
         <div className="sg-card-footer">
-          <span className="sg-card-dep">{`前置 ${depCount}`}</span>
+          <span className="sg-card-dep">{depCount === 0 ? '无上游' : `上游 ${depCount}`}</span>
           <span className="sg-card-spacer" />
           <button
             type="button"
-            className={cx('sg-card-prompt', 'nodrag', 'nopan')}
+            className="sg-card-tool nodrag nopan"
             title="编辑标题与描述"
             aria-label="编辑标题与描述"
             onClick={event => {
@@ -284,16 +260,42 @@ function FlowCard({ data }) {
           </button>
           <button
             type="button"
-            className={cx('sg-card-prompt', 'nodrag', 'nopan', copyState !== 'idle' && copyState === 'copied' && 'is-done')}
+            className={cx('sg-card-tool', 'nodrag', 'nopan', copyState === 'copied' && 'is-done', copyState === 'failed' && 'is-failed')}
             title={copyLabel}
             aria-label={copyLabel}
-            onClick={copyPrompt}
+            onClick={async event => {
+              event.stopPropagation()
+              await copy(buildCardPrompt(scope ?? {}, card))
+            }}
           >
             {copyState === 'copied' ? ICONS.check(11) : ICONS.clipboard(11)}
           </button>
         </div>
       </div>
-      <CardActions cardId={card.id} onPredecessor={onPredecessor} onSuccessor={onSuccessor} />
+      <Handle type="source" position={Position.Right} className="sg-flow-handle" />
+    </div>
+  )
+}
+
+/** 终态卡的史行：只留状态图标与标题，点击进详情。 */
+function StubNode({ data }) {
+  const { card, selected, onOpen, onHover } = data
+  const color = CARD_COLORS[card.state] ?? 'var(--dsw-alias-label-tertiary)'
+  const label = CARD_LABELS[card.state] || card.state
+  const title = card.title || card.id
+  return (
+    <div className="sg-flow-card" onMouseEnter={() => onHover(card.id)} onMouseLeave={() => onHover('')}>
+      <Handle type="target" position={Position.Left} className="sg-flow-handle" />
+      <button
+        type="button"
+        className={cx('sg-stub', selected && 'is-selected')}
+        title={`${title}\n${card.id} · ${label}`}
+        aria-label={`${card.id}，${label}`}
+        onClick={() => onOpen(card.id)}
+      >
+        <span className="sg-stub-icon" style={{ color }}>{card.state === 'dropped' ? ICONS.close(11) : ICONS.check(11)}</span>
+        <span className="sg-stub-title">{title}</span>
+      </button>
       <Handle type="source" position={Position.Right} className="sg-flow-handle" />
     </div>
   )
@@ -309,9 +311,10 @@ function GroupHead({ data }) {
   )
 }
 
-const NODE_TYPES = { sgCard: FlowCard, sgGroupHead: GroupHead }
-const FIT_VIEW_OPTIONS = { padding: 0.2 }
+const NODE_TYPES = { sgCard: CardNode, sgStub: StubNode, sgGroupHead: GroupHead }
+const FIT_VIEW_OPTIONS = { padding: 0.14 }
 const PRO_OPTIONS = { hideAttribution: true }
+
 
 /** 左侧栏条目图标：宿主按面板列表的尺寸渲染。 */
 function PanelIcon(props) {
@@ -329,6 +332,7 @@ function ScopeBoard(props) {
   const [graphView, setGraphView] = useState(rememberedGraphView)
   const [nodePositions, setNodePositions] = useState({})
   const [statusNodePositions, setStatusNodePositions] = useState({})
+  const [flow, setFlow] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [doctorReports, setDoctorReports] = useState({})
@@ -342,6 +346,7 @@ function ScopeBoard(props) {
   const [rootDismissed, setRootDismissed] = useState(false)
   const rootRef = useRef(null)
   const boardBodyRef = useRef(null)
+  const flowHostRef = useRef(null)
   const savedScrollTop = useRef(0)
   const promptCopyTimer = useRef(null)
   const visible = props?.visible !== false
@@ -423,6 +428,7 @@ function ScopeBoard(props) {
   const cards = current?.cards ?? []
   const card = cards.find(item => item.id === selectedCardId)
   const collapsed = width > 0 && width < DUAL_PANE_MIN
+  const splitDetail = width >= DETAIL_SPLIT_MIN
   const flowSignature = (current?.cards ?? [])
     .map(card => `${card.id}:${card.state}:${(card['depends-on'] ?? []).join('|')}`)
     .join(',')
@@ -433,24 +439,26 @@ function ScopeBoard(props) {
   }, [current?.id, flowSignature])
 
   const dagCards = cards.filter(item => item.error === undefined)
-  const dagLayout = React.useMemo(() => layoutCards(dagCards), [flowSignature])
-  const dagNodes = React.useMemo(() => dagCards.map(card => ({
-    id: card.id,
-    type: 'sgCard',
-    draggable: true,
-    position: nodePositions[card.id] ?? dagLayout.get(card.id) ?? { x: 0, y: 0 },
-    data: {
-      card,
-      scope: current,
-      settled: card.state === 'done' || card.state === 'dropped',
-      selected: card.id === selectedCardId,
-      onOpen: openCard,
-      onHover: setHoveredCardId,
-      onEdit: openEditCard,
-      onPredecessor: cardId => openNewCard('predecessor', cardId),
-      onSuccessor: cardId => openNewCard('successor', cardId),
-    },
-  })), [flowSignature, current?.id, selectedCardId, nodePositions])
+  const dagLayout = React.useMemo(() => layoutCards(dagCards, { sizeOf: nodeSize }), [flowSignature])
+  const dagNodes = React.useMemo(() => dagCards.map(card => {
+    const size = nodeSize(card)
+    return {
+      id: card.id,
+      type: card.state === 'done' || card.state === 'dropped' ? 'sgStub' : 'sgCard',
+      width: size.width,
+      height: size.height,
+      draggable: true,
+      position: nodePositions[card.id] ?? dagLayout.get(card.id) ?? { x: 0, y: 0 },
+      data: {
+        card,
+        scope: current,
+        selected: card.id === selectedCardId,
+        onOpen: openCard,
+        onHover: setHoveredCardId,
+        onEdit: openEditCard,
+      },
+    }
+  }), [flowSignature, current?.id, selectedCardId, nodePositions])
   const dagEdges = React.useMemo(() => {
     const highlight = hoveredCardId || selectedCardId || focusedCardId
     const edges = []
@@ -462,16 +470,10 @@ function ScopeBoard(props) {
           id: `${dep}->${card.id}`,
           source: dep,
           target: card.id,
-          type: 'smoothstep',
+          type: 'default',
           style: {
-            stroke: active ? ACCENT : mix('var(--dsw-alias-label-tertiary)', 55, 'transparent'),
+            stroke: active ? ACCENT : 'color-mix(in srgb, var(--sg-ink) 25%, transparent)',
             strokeWidth: active ? 1.5 : 1,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            width: 14,
-            height: 14,
-            color: active ? ACCENT : 'var(--dsw-alias-label-tertiary)',
           },
         })
       }
@@ -490,6 +492,8 @@ function ScopeBoard(props) {
     const heads = statusLayout.heads.map(head => ({
       id: `head:${head.key}`,
       type: 'sgGroupHead',
+      width: 170,
+      height: 26,
       draggable: false,
       selectable: false,
       position: { x: head.x, y: head.y },
@@ -501,24 +505,68 @@ function ScopeBoard(props) {
         nodes.push({
           id: card.id,
           type: 'sgCard',
+          width: nodeSize(card).width,
+          height: nodeSize(card).height,
           draggable: true,
           position: statusNodePositions[card.id] ?? statusLayout.positions.get(card.id) ?? { x: 0, y: 0 },
           data: {
             card,
             scope: current,
-            settled: false,
             selected: card.id === selectedCardId,
             onOpen: openCard,
             onHover: setHoveredCardId,
             onEdit: openEditCard,
-            onPredecessor: cardId => openNewCard('predecessor', cardId),
-            onSuccessor: cardId => openNewCard('successor', cardId),
           },
         })
       }
     }
     return [...heads, ...nodes]
   }, [flowSignature, selectedCardId, statusNodePositions, current?.id])
+
+  // 打开图时保持 1.0 的阅读比例：整图放得下就居中，放不下就从左上开始，先读第一列。
+  useEffect(() => {
+    if (flow === null) return undefined
+    const frame = requestAnimationFrame(() => {
+      const host = flowHostRef.current
+      if (host === null || host.clientWidth === 0 || host.clientHeight === 0) return
+      const pad = 28
+      let minX = Infinity
+      let minY = Infinity
+      let maxX = -Infinity
+      let maxY = -Infinity
+      const add = (x, y, width, height) => {
+        minX = Math.min(minX, x)
+        minY = Math.min(minY, y)
+        maxX = Math.max(maxX, x + width)
+        maxY = Math.max(maxY, y + height)
+      }
+      if (graphView === 'dag') {
+        for (const item of dagCards) {
+          const point = dagLayout.get(item.id)
+          const size = nodeSize(item)
+          if (point !== undefined) add(point.x, point.y, size.width, size.height)
+        }
+      } else {
+        for (const head of statusLayout.heads) add(head.x, head.y, NODE_SIZE.width, 26)
+        for (const key of ['ready', 'doing', 'blocked']) {
+          for (const item of statusGroups[key] ?? []) {
+            const point = statusLayout.positions.get(item.id)
+            if (point !== undefined) add(point.x, point.y, NODE_SIZE.width, NODE_SIZE.height)
+          }
+        }
+      }
+      if (!Number.isFinite(minX)) return
+      const spanX = maxX - minX
+      const spanY = maxY - minY
+      const fits = spanX + pad * 2 <= host.clientWidth && spanY + pad * 2 <= host.clientHeight
+      flow.setViewport({
+        x: (fits ? (host.clientWidth - spanX) / 2 : pad) - minX,
+        y: (fits ? (host.clientHeight - spanY) / 2 : pad) - minY,
+        zoom: 1,
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [flow, graphView, flowSignature])
 
 
   async function call(action, payload) {
@@ -833,30 +881,69 @@ function ScopeBoard(props) {
     )
   }
 
+  function canvasTools() {
+    const fit = () => flow?.fitView(FIT_VIEW_OPTIONS)
+    return (
+      <div className="sg-canvas-tools">
+        <button type="button" className="sg-canvas-tool" title="适应画布" aria-label="适应画布" onClick={fit}>
+          {ICONS.fit(13)}
+        </button>
+        <button type="button" className="sg-canvas-tool" title="缩小" aria-label="缩小" onClick={() => flow?.zoomOut()}>
+          {ICONS.minus(13)}
+        </button>
+        <button type="button" className="sg-canvas-tool" title="放大" aria-label="放大" onClick={() => flow?.zoomIn()}>
+          {ICONS.plus(13)}
+        </button>
+      </div>
+    )
+  }
+
+  function miniMap(nodes) {
+    const tone = node => {
+      const state = nodes.find(item => item.id === node.id)?.data?.card?.state
+      return state === 'done' || state === 'dropped'
+        ? 'color-mix(in srgb, var(--sg-ink) 22%, transparent)'
+        : 'color-mix(in srgb, var(--sg-accent) 70%, transparent)'
+    }
+    return (
+      <MiniMap
+        pannable
+        zoomable
+        nodeColor={tone}
+        nodeStrokeWidth={0}
+        bgColor="transparent"
+        maskColor="color-mix(in srgb, var(--sg-ink) 7%, transparent)"
+      />
+    )
+  }
+
   function dagView() {
     if (dagCards.length === 0) {
       return (
         <div className="sg-empty-box">
-          <span>这个 scope 还没有卡片。</span>
+          <div className="sg-empty-title">这个 scope 还没有卡片</div>
+          <div>一张卡是一步可验收的工作。先写第一张，再在详情里给它接上游与下游。</div>
           <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
         </div>
       )
     }
     return (
-      <div className="sg-flow-host">
+      <div className="sg-flow-host" ref={flowHostRef}>
         <ReactFlow
           key={`${current.id}:${flowSignature}`}
           nodes={dagNodes}
           edges={dagEdges}
           nodeTypes={NODE_TYPES}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.4}
           maxZoom={1.6}
           nodesConnectable={false}
+          onInit={setFlow}
           onNodeDragStop={(event, node) => setNodePositions(previous => ({ ...previous, [node.id]: node.position }))}
           proOptions={PRO_OPTIONS}
-        />
+        >
+          {dagCards.length >= 6 ? miniMap(dagNodes) : null}
+        </ReactFlow>
+        {canvasTools()}
       </div>
     )
   }
@@ -866,26 +953,32 @@ function ScopeBoard(props) {
     if (activeCards.length === 0) {
       return (
         <div className="sg-empty-box">
-          <span>这个 scope 还没有活跃卡片。</span>
+          <div className="sg-empty-title">没有活跃卡片</div>
+          <div>这个 scope 的卡片都已完结。新建一张卡继续推进。</div>
           <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
         </div>
       )
     }
+    const spanY = activeCards.reduce((total, item) => {
+      const point = statusLayout.positions.get(item.id)
+      return point === undefined ? total : Math.max(total, point.y + NODE_SIZE.height)
+    }, 0)
+    const hostHeight = Math.min(560, Math.max(280, spanY + 72))
     return (
-      <div className="sg-flow-host">
+      <div className="sg-flow-host" style={{ height: hostHeight, flex: '0 0 auto' }} ref={flowHostRef}>
         <ReactFlow
           key={`status:${current.id}:${flowSignature}`}
           nodes={statusNodes}
           edges={[]}
           nodeTypes={NODE_TYPES}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.4}
           maxZoom={1.6}
           nodesConnectable={false}
+          onInit={setFlow}
           onNodeDragStop={(event, node) => setStatusNodePositions(previous => ({ ...previous, [node.id]: node.position }))}
           proOptions={PRO_OPTIONS}
         />
+        {canvasTools()}
       </div>
     )
   }
@@ -933,14 +1026,14 @@ function ScopeBoard(props) {
     if (settledCards.length === 0) return null
     return (
       <div className="sg-section">
-        <button type="button" className="sg-settled-row" onClick={() => setSettledOpen(value => !value)}>
+        <button type="button" className="sg-settled-row" onClick={() => setSettledOpen(value => !value)} aria-expanded={settledOpen}>
           <span className="sg-muted-2">{ICONS.check(12)}</span>
           <span className="sg-grow sg-muted">{`已完结 · ${settledCards.length}`}</span>
-          <span className="sg-hint">{settledOpen ? '收起' : '展开'}</span>
+          <span className="sg-muted-2 sg-no-shrink">{settledOpen ? ICONS.chevronDown(12) : ICONS.chevronRight(12)}</span>
         </button>
         {settledOpen
           ? (
-            <div className="sg-stack">
+            <div className="sg-settled-list">
               {settledCards.map(item => (
                 <button key={item.id} type="button" className="sg-settled-row" onClick={() => openCard(item.id)}>
                   {statusDot(CARD_COLORS[item.state] || 'var(--dsw-alias-label-tertiary)')}
@@ -953,6 +1046,19 @@ function ScopeBoard(props) {
           )
           : null}
       </div>
+    )
+  }
+
+  function scopeStateLabel() {
+    if (current.archived === true) {
+      return <span className="sg-state sg-muted-2">{ICONS.archive(12)}archived</span>
+    }
+    const color = SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)'
+    return (
+      <span className="sg-state" style={{ color }}>
+        {statusDot(color, 6)}
+        {SCOPE_LABELS[current.state] || current.state}
+      </span>
     )
   }
 
@@ -972,75 +1078,76 @@ function ScopeBoard(props) {
     return (
       <div className="sg-header">
         <div className="sg-header-row">
-          <span className="sg-scope-title">{current.title || current.id}</span>
-          {current.archived === true
-            ? pill('archived', 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })
-            : pill(SCOPE_LABELS[current.state] || current.state, SCOPE_COLORS[current.state] || 'var(--dsw-alias-label-tertiary)', { solid: true, dot: true })}
+          <h2 className="sg-scope-title">{current.title || current.id}</h2>
+          {scopeStateLabel()}
           <span className="sg-spacer" />
-          {scopeActionButton({
-            label: current.state === 'active' ? '暂停' : '恢复',
-            title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
-            icon: current.state === 'active' ? ICONS.pause : ICONS.play,
-            disabled: busy || !canChangeState,
-            onClick: () => call('scope_update', { scope: current.id, state: current.state === 'active' ? 'paused' : 'active' }),
-          })}
-          {scopeActionButton({
-            label: '标记完成',
-            title: busy === true ? '操作进行中' : (canMarkDone ? '把 scope 状态设为 done' : `${blockedReason}，不能标记完成`),
-            icon: ICONS.check,
-            disabled: busy || !canMarkDone,
-            onClick: () => call('scope_update', { scope: current.id, state: 'done' }),
-          })}
-          {scopeActionButton({
-            label: '放弃 scope',
-            title: busy === true ? '操作进行中' : (canAbandon ? '把 scope 状态设为 abandoned' : `${blockedReason}，不能放弃`),
-            icon: ICONS.trash,
-            disabled: busy || !canAbandon,
-            onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }),
-          })}
-          {current.archived === true ? null : scopeActionButton({
-            label: '归档 scope',
-            title: busy === true ? '操作进行中' : (canArchive ? '把 scope 目录移到 archived/' : archiveReason),
-            icon: ICONS.archive,
-            disabled: busy || !canArchive,
-            onClick: archiveScope,
-          })}
-          {current.archived === true ? scopeActionButton({
-            label: '删除 scope',
-            title: busy === true ? '操作进行中' : '永久删除该 scope 及其卡片与 notes',
-            icon: ICONS.trash,
-            danger: true,
-            disabled: busy,
-            onClick: removeScope,
-          }) : null}
-          <button
-            type="button"
-            className="sg-icon-button"
-            title="刷新"
-            aria-label="刷新"
-            onClick={() => setReloadKey(value => value + 1)}
-            disabled={busy}
-          >
-            {ICONS.refresh(13)}
-          </button>
-          <button
-            type="button"
-            className="sg-icon-button"
-            title="scope_doctor（当前 scope）"
-            aria-label="scope_doctor（当前 scope）"
-            onClick={() => runDoctor('scope')}
-          >
-            {ICONS.doctor(13)}
-          </button>
+          <div className="sg-header-actions">
+            {scopeActionButton({
+              label: current.state === 'active' ? '暂停' : '恢复',
+              title: busy === true ? '操作进行中' : (canChangeState ? (current.state === 'active' ? '把 scope 状态设为 paused' : '把 scope 状态恢复为 active') : `${blockedReason}，不能暂停或恢复`),
+              icon: current.state === 'active' ? ICONS.pause : ICONS.play,
+              disabled: busy || !canChangeState,
+              onClick: () => call('scope_update', { scope: current.id, state: current.state === 'active' ? 'paused' : 'active' }),
+            })}
+            {scopeActionButton({
+              label: '标记完成',
+              title: busy === true ? '操作进行中' : (canMarkDone ? '把 scope 状态设为 done' : `${blockedReason}，不能标记完成`),
+              icon: ICONS.check,
+              disabled: busy || !canMarkDone,
+              onClick: () => call('scope_update', { scope: current.id, state: 'done' }),
+            })}
+            {scopeActionButton({
+              label: '放弃 scope',
+              title: busy === true ? '操作进行中' : (canAbandon ? '把 scope 状态设为 abandoned' : `${blockedReason}，不能放弃`),
+              icon: ICONS.trash,
+              disabled: busy || !canAbandon,
+              onClick: () => call('scope_update', { scope: current.id, state: 'abandoned' }),
+            })}
+            <span className="sg-divider" aria-hidden="true" />
+            {current.archived === true ? scopeActionButton({
+              label: '删除 scope',
+              title: busy === true ? '操作进行中' : '永久删除该 scope 及其卡片与 notes',
+              icon: ICONS.trash,
+              danger: true,
+              disabled: busy,
+              onClick: removeScope,
+            }) : scopeActionButton({
+              label: '归档 scope',
+              title: busy === true ? '操作进行中' : (canArchive ? '把 scope 目录移到 archived/' : archiveReason),
+              icon: ICONS.archive,
+              disabled: busy || !canArchive,
+              onClick: archiveScope,
+            })}
+            <span className="sg-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="sg-icon-button"
+              title="刷新"
+              aria-label="刷新"
+              onClick={() => setReloadKey(value => value + 1)}
+              disabled={busy}
+            >
+              {ICONS.refresh(13)}
+            </button>
+            <button
+              type="button"
+              className="sg-icon-button"
+              title="scope_doctor（当前 scope）"
+              aria-label="scope_doctor（当前 scope）"
+              onClick={() => runDoctor('scope')}
+            >
+              {ICONS.doctor(13)}
+            </button>
+          </div>
         </div>
         <div className="sg-meta-row">
           {current.created ? metaText(formatDate(current.created)) : null}
           {metaText(`${counts.cards} 张卡 · ${counts.done} 已完成`)}
-          {counts.review > 0 ? metaText(`${counts.review} 待确认`) : null}
+          {counts.review > 0 ? <span className="sg-meta is-attention">{`${counts.review} 待确认`}</span> : null}
           {metaText(`${counts.notes} 条 note`)}
           <span className="sg-spacer" />
           <button type="button" className="sg-button" onClick={startNote}>写 note</button>
-          <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>+ 新建卡片</button>
+          <button type="button" className="sg-button sg-button-primary" onClick={() => openNewCard('root')}>新建卡片</button>
         </div>
       </div>
     )
@@ -1096,59 +1203,81 @@ function ScopeBoard(props) {
         </div>
       )
     }
+    const nextAction = cardItem.state === 'dropped'
+      ? 'restore'
+      : cardItem.state === 'doing' || cardItem.state === 'review'
+        ? 'complete'
+        : canStart ? 'start' : ''
+    const cardColor = CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)'
+    const startTone = cardItem.state === 'dropped' ? CARD_COLORS.todo : CARD_COLORS.doing
     return (
       <>
         <div className="sg-detail-top">
           <div className="sg-breadcrumb">
             <button type="button" className="sg-crumb-button sg-crumb-inline" onClick={backToBoard}>
-              <span className="sg-inline">{ICONS.back(12)}</span>
+              {ICONS.back(12)}
               <span>{`${current.title || current.id} / 卡片图`}</span>
             </button>
             <span>/</span>
             <span>卡片详情</span>
           </div>
           <div className="sg-detail-title-row">
-            <span className="sg-detail-title">{cardItem.title || cardItem.id}</span>
-            <span className="sg-state-line" style={{ color: CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)' }}>
-              {statusDot(CARD_COLORS[cardItem.state] || 'var(--dsw-alias-label-tertiary)', 6)}
-              {cardStateLabel}
-            </span>
+            <h2 className="sg-detail-title">{cardItem.title || cardItem.id}</h2>
+            <span className="sg-state" style={{ color: cardColor }}>{statusDot(cardColor, 6)}{cardStateLabel}</span>
             <span className="sg-spacer" />
-            {scopeActionButton({
-              label: '修改卡片',
-              title: '修改标题与描述',
-              icon: ICONS.edit,
-              onClick: () => openEditCard(cardItem.id),
-            })}
-            {scopeActionButton({
-              label: promptCopyLabel,
-              title: promptCopyLabel,
-              icon: promptCopyState === 'copied' ? ICONS.check : ICONS.clipboard,
-              danger: promptCopyState === 'failed',
-              onClick: () => copyCardPrompt(cardItem),
-            })}
-            <span className="sg-tool-divider" aria-hidden="true" />
-            {scopeActionButton({
-              label: cardItem.state === 'dropped' ? '恢复' : '开始',
-              title: busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason)),
-              icon: ICONS.play,
-              disabled: busy || (cardItem.state !== 'dropped' && !canStart),
-              onClick: () => updateCardState(cardItem.state === 'dropped' ? 'todo' : 'doing'),
-            })}
-            {scopeActionButton({
-              label: cardItem.state === 'review' ? '确认完成' : '标记完成',
-              title: busy === true ? '操作进行中' : (canComplete ? (cardItem.state === 'review' ? '确认完成，把卡片状态设为 done' : '把卡片状态设为 done') : `当前状态为「${cardStateLabel}」，不能标记完成`),
-              icon: ICONS.check,
-              disabled: busy || !canComplete,
-              onClick: () => updateCardState('done'),
-            })}
-            {scopeActionButton({
-              label: '丢弃卡片',
-              title: busy === true ? '操作进行中' : (canDrop ? '把卡片状态设为 dropped' : dropReason),
-              icon: ICONS.trash,
-              disabled: busy || !canDrop,
-              onClick: () => updateCardState('dropped'),
-            })}
+            <div className="sg-detail-actions">
+              <button
+                type="button"
+                className={cx('sg-action', nextAction === 'start' && 'is-next')}
+                style={{ '--sg-tone': startTone }}
+                aria-disabled={busy || (cardItem.state !== 'dropped' && !canStart) ? 'true' : undefined}
+                title={busy === true ? '操作进行中' : (cardItem.state === 'dropped' ? '把卡片状态恢复为 todo' : (canStart ? '把卡片状态设为 doing' : startReason))}
+                onClick={busy || (cardItem.state !== 'dropped' && !canStart) ? undefined : () => updateCardState(cardItem.state === 'dropped' ? 'todo' : 'doing')}
+              >
+                {ICONS.play(12)}
+                {cardItem.state === 'dropped' ? '恢复' : '开始'}
+              </button>
+              <button
+                type="button"
+                className={cx('sg-action', nextAction === 'complete' && 'is-next')}
+                style={{ '--sg-tone': CARD_COLORS.done }}
+                aria-disabled={busy || !canComplete ? 'true' : undefined}
+                title={busy === true ? '操作进行中' : (canComplete ? (cardItem.state === 'review' ? '确认完成，把卡片状态设为 done' : '把卡片状态设为 done') : `当前状态为「${cardStateLabel}」，不能标记完成`)}
+                onClick={busy || !canComplete ? undefined : () => updateCardState('done')}
+              >
+                {ICONS.check(12)}
+                {cardItem.state === 'review' ? '确认完成' : '标记完成'}
+              </button>
+              <button
+                type="button"
+                className="sg-action"
+                aria-disabled={busy || !canDrop ? 'true' : undefined}
+                title={busy === true ? '操作进行中' : (canDrop ? '把卡片状态设为 dropped' : dropReason)}
+                onClick={busy || !canDrop ? undefined : () => updateCardState('dropped')}
+              >
+                {ICONS.trash(12)}
+                丢弃
+              </button>
+              <span className="sg-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="sg-icon-button"
+                title="修改标题与描述"
+                aria-label="修改标题与描述"
+                onClick={() => openEditCard(cardItem.id)}
+              >
+                {ICONS.edit(13)}
+              </button>
+              <button
+                type="button"
+                className={cx('sg-icon-button', promptCopyState === 'failed' && 'is-danger')}
+                title={promptCopyLabel}
+                aria-label={promptCopyLabel}
+                onClick={() => copyCardPrompt(cardItem)}
+              >
+                {promptCopyState === 'copied' ? ICONS.check(13) : ICONS.clipboard(13)}
+              </button>
+            </div>
           </div>
           <div className="sg-meta-row">
             <span className="sg-file-chip">{cardItem.id}</span>
@@ -1157,35 +1286,37 @@ function ScopeBoard(props) {
           </div>
         </div>
         <div className="sg-detail-body">
-          <div className="sg-detail-section">
-            <div className="sg-detail-label">描述</div>
-            <div className="sg-detail-text">{cardItem.description || '未填写'}</div>
-          </div>
-          <div className="sg-detail-section">
-            <div className="sg-detail-label">依赖关系</div>
-            <div className="sg-deps">
-              <div className="sg-dep-col">
-                <div className="sg-hint">{`上游 · ${upstream.length}`}</div>
-                {upstream.length === 0 ? <div className="sg-hint">无上游</div> : upstream.map(depRow)}
+          {actionError ? <div className="sg-error-text">{actionError}</div> : null}
+          <div className={cx('sg-detail-columns', splitDetail && 'is-split')}>
+            <section className="sg-detail-section sg-detail-desc">
+              <h3 className="sg-detail-label">描述</h3>
+              <div className="sg-detail-text">{cardItem.description || '未填写'}</div>
+            </section>
+            <section className="sg-detail-section sg-detail-deps">
+              <h3 className="sg-detail-label">依赖关系</h3>
+              <div className="sg-dep-group">
+                <div className="sg-dep-col-head">
+                  <span className="sg-dep-col-title">{`上游 · ${upstream.length}`}</span>
+                  <button type="button" className="sg-crumb-button sg-crumb-accent sg-dep-load" onClick={() => openNewCard('predecessor', cardItem.id)}>新建上游</button>
+                </div>
+                {upstream.length === 0 ? <div className="sg-empty-note">无上游，可以直接开始</div> : upstream.map(depRow)}
               </div>
-              <div className="sg-dep-col">
-                <div className="sg-hint">{`下游 · ${downstream.length}`}</div>
-                {downstream.length === 0 ? <div className="sg-hint">无下游</div> : downstream.map(depRow)}
+              <div className="sg-dep-group">
+                <div className="sg-dep-col-head">
+                  <span className="sg-dep-col-title">{`下游 · ${downstream.length}`}</span>
+                  <button type="button" className="sg-crumb-button sg-crumb-accent sg-dep-load" onClick={() => openNewCard('successor', cardItem.id)}>新建下游</button>
+                </div>
+                {downstream.length === 0 ? <div className="sg-empty-note">无下游</div> : downstream.map(depRow)}
               </div>
-            </div>
+            </section>
+            <section className="sg-detail-section sg-detail-notes">
+              <div className="sg-section-head">
+                <h3 className="sg-detail-label">{`Notes · ${(cardItem.notes ?? []).length}`}</h3>
+                <button type="button" className="sg-crumb-button sg-crumb-accent sg-ml-auto" onClick={startNote}>写 note</button>
+              </div>
+              {noteRows(cardItem, current.notesDir) ?? <div className="sg-empty-note">还没有 note。决策与下一步写在这里，下次回来先读它。</div>}
+            </section>
           </div>
-          <div className="sg-detail-section">
-            <div className="sg-section-head">
-              <span className="sg-detail-label">{`Notes · ${(cardItem.notes ?? []).length}`}</span>
-              <button type="button" className="sg-crumb-button sg-ml-auto" onClick={startNote}>+ 写 note</button>
-            </div>
-            {noteRows(cardItem, current.notesDir) ?? <div className="sg-hint">还没有 note。</div>}
-          </div>
-        </div>
-        <div className="sg-action-bar">
-          {actionError ? <span className="sg-error-text">{actionError}</span> : null}
-          <span className="sg-spacer" />
-          <button type="button" className="sg-button" onClick={startNote}>写 note</button>
         </div>
       </>
     )
@@ -1215,14 +1346,13 @@ function ScopeBoard(props) {
         <div ref={boardBodyRef} className="sg-body">
           {actionError ? <div className="sg-error-text">{actionError}</div> : null}
           {doctorBanner()}
-          <div className="sg-section">
+          <div className={cx('sg-graph', graphView === 'status' && 'is-status')}>
             <div className="sg-section-head">
-              <span className="sg-section-title">卡片图</span>
-              <span className="sg-hint">{graphView === 'dag' ? '按依赖关系排列' : '按依赖派生状态分组'}</span>
-              {count.review > 0 ? <span className="sg-hint">{`${count.review} 张待确认`}</span> : null}
+              <h3 className="sg-section-title">卡片图</h3>
+              {count.review > 0 ? <span className="sg-meta is-attention">{`${count.review} 待确认`}</span> : null}
               <span className="sg-spacer" />
               <div className="sg-view-switch">
-                <button type="button" className={cx('sg-view-tab', graphView === 'dag' && 'is-active')} onClick={() => switchGraphView('dag')}>DAG</button>
+                <button type="button" className={cx('sg-view-tab', graphView === 'dag' && 'is-active')} onClick={() => switchGraphView('dag')}>依赖</button>
                 <button type="button" className={cx('sg-view-tab', graphView === 'status' && 'is-active')} onClick={() => switchGraphView('status')}>状态</button>
               </div>
             </div>
@@ -1232,10 +1362,15 @@ function ScopeBoard(props) {
           {cards.some(item => item.error !== undefined)
             ? (
               <div className="sg-section">
-                <div className="sg-section-head"><span className="sg-section-title">读取异常的卡片</span></div>
-                {cards.filter(item => item.error !== undefined).map(item => (
-                  <div key={item.id} className="sg-error-text sg-mono">{`${item.id}：${item.error}`}</div>
-                ))}
+                <div className="sg-section-head"><h3 className="sg-section-title">读取异常的卡片</h3></div>
+                <div className="sg-error-list">
+                  {cards.filter(item => item.error !== undefined).map(item => (
+                    <div key={item.id} className="sg-error-row">
+                      <span className="sg-dep-id sg-no-shrink">{item.id}</span>
+                      <span className="sg-error-text">{item.error}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )
             : null}
@@ -1261,9 +1396,11 @@ function ScopeBoard(props) {
             type="button"
             className={cx('sg-scope-chip', scope.id === current?.id && 'is-active')}
             onClick={() => { setSelectedScopeId(scope.id); setSelectedCardId(''); setView('board') }}
+            title={`${scope.title || scope.id} · ${scopeCounts(scope)}`}
           >
             {statusDot(SCOPE_COLORS[scope.state] || 'var(--dsw-alias-label-tertiary)', 6)}
             {scope.title || scope.id}
+            {countCards(scope).todo > 0 ? <span className="sg-scope-chip-meta">{`${countCards(scope).todo} 待办`}</span> : null}
           </button>
         ))}
         {archivedScopes.length === 0 ? null : (
@@ -1272,34 +1409,41 @@ function ScopeBoard(props) {
             className="sg-scope-chip"
             onClick={() => { if (archivedScopes[0] !== undefined) { setSelectedScopeId(archivedScopes[0].id); setSelectedCardId(''); setView('board') } }}
           >
+            {ICONS.archive(12)}
             {`已归档 ${archivedScopes.length}`}
           </button>
         )}
-        <button type="button" className="sg-scope-chip" onClick={startNewScope}>＋ 新建 scope</button>
-        <span className="sg-spacer" />
-        <button type="button" className="sg-icon-button" title="选择数据目录" onClick={chooseRoot}>{ICONS.folder(13)}</button>
-        <button type="button" className="sg-icon-button" title="scope_doctor（全量）" onClick={() => runDoctor('all')}>{ICONS.doctor(13)}</button>
+        <span className="sg-scope-bar-tools">
+          <button type="button" className="sg-icon-button" title="新建 scope" aria-label="新建 scope" onClick={startNewScope}>{ICONS.plus(13)}</button>
+          <button type="button" className="sg-icon-button" title="选择数据目录" aria-label="选择数据目录" onClick={chooseRoot}>{ICONS.folder(13)}</button>
+          <button type="button" className="sg-icon-button" title="scope_doctor（全量）" aria-label="scope_doctor（全量）" onClick={() => runDoctor('all')}>{ICONS.doctor(13)}</button>
+        </span>
       </div>
     )
+  }
+
+  function scopeCounts(scope) {
+    const counts = countCards(scope)
+    return `${counts.cards} 卡${counts.todo > 0 ? ` · ${counts.todo} 待办` : ''}`
   }
 
   function railView() {
     const globalDoctor = doctorReports.all ?? null
     const doctorErrors = globalDoctor !== null && (globalDoctor.errors ?? []).length > 0
+    const doctorCount = globalDoctor === null ? 0 : (globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length
     return (
       <div className="sg-rail">
         <div className="sg-rail-header">
-          <span className="sg-muted">{ICONS.folder(15)}</span>
+          <span className="sg-muted-2">{ICONS.network(14)}</span>
           <span className="sg-rail-title">Scope Graph</span>
           <span className="sg-spacer" />
           <button type="button" className="sg-rail-icon-button" title="选择数据目录" aria-label="选择数据目录" onClick={chooseRoot}>
             {ICONS.folder(13)}
           </button>
         </div>
-        <button type="button" className="sg-root-chip" onClick={chooseRoot} title={data.root ?? '选择数据目录'}>
-          <span className="sg-muted-2">{ICONS.folder(12)}</span>
-          <span className="sg-root-path">{data.root ?? '未配置'}</span>
-          <span className="sg-tiny-dot sg-tiny-dot-success" />
+        <button type="button" className="sg-root-path-button" onClick={chooseRoot} title={data.root ?? '选择数据目录'}>
+          {ICONS.folder(12)}
+          <span className="sg-root-path">{data.root ?? '未配置数据目录'}</span>
         </button>
         {data.root === undefined ? null : <div className="sg-group-label">活跃</div>}
         <div className="sg-rail-list">
@@ -1315,7 +1459,7 @@ function ScopeBoard(props) {
                 <span className="sg-scope-item-name">{scope.title || scope.id}</span>
               </div>
               <span className="sg-scope-item-meta">
-                {`${SCOPE_LABELS[scope.state] || scope.state} · ${countCards(scope).cards} 卡 · ${countCards(scope).todo} 待办`}
+                {`${SCOPE_LABELS[scope.state] || scope.state} · ${scopeCounts(scope)}`}
               </span>
             </button>
           ))}
@@ -1340,19 +1484,16 @@ function ScopeBoard(props) {
           </div>
         )}
         <div className="sg-spacer" />
-        <button type="button" className={cx('sg-doctor-card', doctorErrors && 'has-errors')} onClick={() => runDoctor('all')}>
-          <span
-            className="sg-doctor-sub"
-            style={{ color: doctorErrors ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' }}
-          >
-            {ICONS.doctor(12)}
-            {globalDoctor === null
-              ? 'scope_doctor'
-              : `${(globalDoctor.errors ?? []).length + (globalDoctor.warnings ?? []).length} 项问题`}
-          </span>
-          <span className="sg-hint">{globalDoctor === null ? '运行全量校验' : '查看文件路径'}</span>
-        </button>
         <div className="sg-rail-footer">
+          <button type="button" className="sg-doctor-line" onClick={() => runDoctor('all')}>
+            <span style={{ color: doctorErrors ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)', display: 'inline-flex' }}>
+              {ICONS.doctor(12)}
+            </span>
+            <span className="sg-doctor-line-label sg-muted">
+              {globalDoctor === null ? 'scope_doctor' : `${doctorCount} 项问题`}
+            </span>
+            <span className="sg-muted-2">{ICONS.chevronRight(11)}</span>
+          </button>
           <button type="button" className="sg-new-scope-button" onClick={startNewScope}>
             {ICONS.plus(12)}
             <span>新建 scope</span>
@@ -1442,12 +1583,14 @@ function ScopeBoard(props) {
     if (dialog === null) return null
     const close = () => { if (dialog.kind !== 'confirm') setDraft({}); setDialog(null) }
     const titleRow = (text, caption) => (
-      <div className="sg-dialog-title">
-        <span className="sg-dialog-title-text">{text}</span>
-        {caption ? <span className="sg-hint">{caption}</span> : null}
-        <button type="button" className="sg-icon-button sg-icon-button-bare" aria-label="关闭" onClick={close}>
-          {ICONS.close(12)}
-        </button>
+      <div className="sg-dialog-head">
+        <div className="sg-dialog-title">
+          <span className="sg-dialog-title-text">{text}</span>
+          <button type="button" className="sg-icon-button sg-icon-button-bare" aria-label="关闭" onClick={close}>
+            {ICONS.close(12)}
+          </button>
+        </div>
+        {caption ? <p className="sg-dialog-caption">{caption}</p> : null}
       </div>
     )
     let content = null
@@ -1515,12 +1658,12 @@ function ScopeBoard(props) {
       const relation = dialog.relation ?? 'root'
       const anchor = cards.find(item => item.id === dialog.anchorId)
       const anchorLabel = anchor?.title || anchor?.id || '当前卡'
-      const dialogTitle = relation === 'predecessor' ? '新建前置卡片' : relation === 'successor' ? '新建后置卡片' : '新建卡片'
+      const dialogTitle = relation === 'predecessor' ? '新建上游卡片' : relation === 'successor' ? '新建下游卡片' : '新建卡片'
       const dialogCaption = relation === 'predecessor'
-        ? `建一张「${anchorLabel}」依赖的卡；它会排在这张卡之前`
+        ? `新建一张排在「${anchorLabel}」之前的卡；「${anchorLabel}」会依赖它。`
         : relation === 'successor'
-          ? `建一张依赖「${anchorLabel}」的卡；这张卡完成后才能开始`
-          : '无依赖，直接放进卡片图'
+          ? `新建一张依赖「${anchorLabel}」的卡；「${anchorLabel}」完成后它才能开始。`
+          : '新建一张没有依赖的卡，直接放进卡片图。'
       content = (
         <div className="sg-dialog">
           {titleRow(dialogTitle, dialogCaption)}

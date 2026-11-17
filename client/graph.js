@@ -25,24 +25,35 @@ export function withDependency(dependsOn, id) {
   return current.includes(id) ? current : [...current, id]
 }
 
-export const NODE_SIZE = { width: 170, height: 140 }
+export const NODE_SIZE = { width: 170, height: 144 }
+export const STUB_SIZE = { width: 170, height: 44 }
+
+/** 卡片在依赖图里的外框尺寸：终态卡收成史行，活跃卡是完整卡。 */
+export function nodeSize(card) {
+  return card.state === 'done' || card.state === 'dropped' ? STUB_SIZE : NODE_SIZE
+}
 
 /**
  * 用 dagre 计算卡片坐标：rankdir LR，返回 id → 左上角坐标。
  * @param cards - 参与布局的卡片（含 done / dropped）。
- * @param options - nodesep / ranksep 覆盖。
+ * @param options - sizeOf 按卡返回尺寸，nodesep / ranksep 覆盖默认间距。
  */
 export function layoutCards(cards, options = {}) {
   const graph = new dagre.graphlib.Graph()
   graph.setDefaultEdgeLabel(() => ({}))
   graph.setGraph({
     rankdir: options.rankdir ?? 'LR',
-    nodesep: options.nodesep ?? 32,
-    ranksep: options.ranksep ?? 46,
+    nodesep: options.nodesep ?? 24,
+    ranksep: options.ranksep ?? 52,
     marginx: 9,
     marginy: 9,
   })
-  for (const card of cards) graph.setNode(card.id, { width: NODE_SIZE.width, height: NODE_SIZE.height })
+  const sizeOf = options.sizeOf ?? nodeSize
+  const sizes = new Map(cards.map(card => [card.id, sizeOf(card)]))
+  for (const card of cards) {
+    const size = sizes.get(card.id)
+    graph.setNode(card.id, { width: size.width, height: size.height })
+  }
   for (const card of cards) {
     for (const dep of card['depends-on'] ?? []) {
       if (graph.hasNode(dep)) graph.setEdge(dep, card.id)
@@ -52,7 +63,8 @@ export function layoutCards(cards, options = {}) {
   const positions = new Map()
   for (const card of cards) {
     const node = graph.node(card.id)
-    positions.set(card.id, { x: node.x - NODE_SIZE.width / 2, y: node.y - NODE_SIZE.height / 2 })
+    const size = sizes.get(card.id)
+    positions.set(card.id, { x: node.x - size.width / 2, y: node.y - size.height / 2 })
   }
   return positions
 }
@@ -86,7 +98,7 @@ export function doneChain(cards, rootId) {
 
 /** 状态视图的列布局：三组卡片按列排开，返回卡片坐标与列头坐标。 */
 export function layoutStatus(groups, options = {}) {
-  const columnGap = options.columnGap ?? 48
+  const columnGap = options.columnGap ?? 64
   const headerHeight = options.headerHeight ?? 40
   const rowGap = options.rowGap ?? 32
   const positions = new Map()
