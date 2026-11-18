@@ -2,7 +2,7 @@ import React from 'react'
 import flowCss from '@xyflow/react/dist/style.css'
 import { Handle, MiniMap, Position, ReactFlow } from '@xyflow/react'
 import appCss from './app.css'
-import { buildCardPrompt, cardNodeSignature, doneChain, groupCards, layoutCards, layoutStatus, NODE_SIZE, nodeSize, withDependency } from './graph.js'
+import { buildCardPrompt, cardNodeSignature, groupCards, layoutCards, layoutStatus, NODE_SIZE, nodeSize, withDependency } from './graph.js'
 
 
 const { useEffect, useRef, useState } = React
@@ -841,11 +841,6 @@ function ScopeBoard(props) {
         if (!linked) {
           setActionError(`卡片 ${id} 已创建，但没能加入 ${anchor.id} 的依赖；请手动在 ${anchor.id} 上补 depends-on。`)
         }
-        if (linked && anchor.state === 'done') {
-          for (const reopenId of doneChain(cards, anchor.id)) {
-            await call('card_update', { scope: current.id, card: reopenId, state: 'doing' })
-          }
-        }
       }
     }
     setSelectedCardId(id)
@@ -1179,19 +1174,13 @@ function ScopeBoard(props) {
   function detailView(cardItem) {
     const upstream = cards.filter(item => item.error === undefined && (cardItem['depends-on'] ?? []).includes(item.id))
     const downstream = cards.filter(item => item.error === undefined && (item['depends-on'] ?? []).includes(cardItem.id))
-    const blockedDownstream = downstream.filter(item => item.state !== 'done' && item.state !== 'dropped')
-    const openUpstream = upstream.filter(item => item.state !== 'done').length
     const cardStateLabel = CARD_LABELS[cardItem.state] || cardItem.state
     const promptCopyLabel = promptCopyState === 'copied' ? '已复制 prompt' : promptCopyState === 'failed' ? '复制失败' : '复制 prompt'
-    const canStart = cardItem.state === 'todo' && openUpstream === 0
-    const startReason = cardItem.state !== 'todo'
-      ? `当前状态为「${cardStateLabel}」，不能开始`
-      : `仍有 ${openUpstream} 张上游未完成，不能开始`
+    const canStart = cardItem.state === 'todo'
+    const startReason = `当前状态为「${cardStateLabel}」，不能开始`
     const canComplete = cardItem.state === 'doing' || cardItem.state === 'review'
-    const canDrop = cardItem.state !== 'dropped' && blockedDownstream.length === 0
-    const dropReason = cardItem.state === 'dropped'
-      ? '卡片已 dropped'
-      : `仍有 ${blockedDownstream.length} 张下游未完成，不能丢弃`
+    const canDrop = cardItem.state !== 'dropped'
+    const dropReason = '卡片已 dropped'
     const depRow = (item) => {
       const expanded = expandedDepId === item.id
       return (

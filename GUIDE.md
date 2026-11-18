@@ -19,7 +19,7 @@
 
 卡片 `description` 说明要改成什么样，可以写多句；`title` 只作短名。改动清单与实现方案写 notes。卡片没有验收标准字段，`description` 就是验收依据，由人判断。
 
-`depends-on` 只引用同一 scope 的卡片；图必须无环。依赖满足的条件是上游为 `done`。
+`depends-on` 只引用同一 scope 的卡片；图必须无环。依赖满足的条件是上游为 `done`，这只影响 `blocked` / `ready` 的展示，不限制任何状态变更：任何卡片都可以随时开始、完成或丢弃。
 
 `id` 匹配 `[a-z0-9][a-z0-9-]*`，校验只按这条正则，不要求前缀。新对象由插件在创建时生成：scope 用 `s-` 前缀，card 用 `c-` 前缀，后接 6 位随机十六进制。创建工具不收 id 参数，建完从返回值里取。id 创建后不改；scope id 在 root 内唯一，card id 在 scope 内唯一。标题与 `description` 承载语义，id 只用来寻址。
 

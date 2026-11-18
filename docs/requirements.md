@@ -33,7 +33,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 2. `depends-on` 只引用同一 scope 内的 card；卡片图是 DAG；不存在悬空引用。
 3. 归档只由目录位置判定：scope 位于 `archived/` 即已归档；`scope.yaml` 的 `state` 不含 `archived`。
 4. scope 的状态与归档只看 scope 自身，不检查卡片状态：`abandoned` 的 scope 允许带着未完结卡片归档。
-5. 有下游卡片仍处于非终态（`todo`、`doing`、`review`）时，该卡片不能被丢弃；需要先删除或改写下游的 `depends-on`。
+5. 卡片状态与依赖解耦：`depends-on` 只用于展示与派生 `blocked` / `ready`，不限制任何状态迁移，丢弃卡片也不检查下游。
 6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
 7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
 8. 插件不校验操作者身份。UI 与工具可以执行同样的操作，约定由静态约定段与 `scope_doc` 承载。
@@ -143,7 +143,7 @@ notes:
 | `done` | 已完成，人已确认 |
 | `dropped` | 不做了 |
 
-约定的推进路径是 `todo → doing → review → done`，但插件不阻止跳转。`blocked` 与 `ready` 由 `depends-on` 派生，不写入文件。依赖满足的判定：上游状态为 `done`。
+约定的推进路径是 `todo → doing → review → done`，但插件不阻止跳转，也不按上下游判定。`blocked` 与 `ready` 由 `depends-on` 派生，不写入文件，只服务于阅读：依赖满足的判定是上游状态为 `done`。
 
 归档只改变目录位置，不改变 scope 的 `state`；归档后仍可读出它是 `done` 还是 `abandoned`。
 
@@ -256,7 +256,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - scope 头部同时提供“写 note”与“新建卡片”：前者写 scope 级 note，后者是无依赖新建入口；卡片图的空态里也有同一个新建入口。
 - `review` 状态的卡片在详情标题行显示“确认完成”动作（对勾图标 + 文字），点击后置为 `done`；scope 头部显示待确认卡片数量。
 - 卡片详情的依赖关系在容器宽 ≥ 1040 时放进右栏 288 宽的上游与下游两段，窄宽改为单列并排在描述之后；点击上游/下游行就地展开描述与摘要，并提供“打开详情”入口，不直接跳转；两段头部各提供“新建上游 / 新建下游”入口，建立“建卡 + 补当前卡依赖”两步写。
-- 卡片状态切换用标题行三个图标加文字的动作按钮完成：开始（`todo` → `doing`，上游未完成时置灰）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`，有非终态下游时置灰）。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；`dropped` 卡片可恢复为 `todo`（开始位置变成恢复按钮，对标 scope 的 `abandoned` → `active`）；其余反向迁移界面不提供。
+- 卡片状态切换用标题行三个图标加文字的动作按钮完成：开始（`todo` → `doing`）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`）。三者的可用性只看卡片自身状态，不看上下游；上下游只影响 `blocked` / `ready` 与状态视图的分组展示。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；`dropped` 卡片可恢复为 `todo`（开始位置变成恢复按钮，对标 scope 的 `abandoned` → `active`）；其余反向迁移界面不提供。
 - 已归档 scope 以中性 `archived` 标记取代状态圆点与状态色；左栏归档项只显示单行标题（溢出省略，悬停显示完整标题），不再重复卡片数与 `archived` 文字。归档与否由 `archived` 标志派生。
 - scope 与卡片的状态文本都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
 - scope 标题栏常显“标记完成”与“放弃 scope”图标按钮；可用时 tooltip 说明动作，不可用时置灰并由 tooltip 说明原因。
@@ -272,7 +272,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 状态视图按 `depends-on` 派生分组为可开始、进行中、等待前置；两种视图都走 React Flow、共用同一个卡片组件（同样支持平移/缩放/拖拽），状态视图不画依赖边；视图选择只影响展示，不改变数据。
 - 卡片图撑满主区剩余高度：首次进入与切换 scope 时按 1.0 的可读比例打开（整图放得下居中，放不下从左上开始），图比视口大时靠平移、迷你地图与“适应”按钮看全；“适应”按全图缩放，允许低于 1.0；画布提供“适应 / 缩小 / 放大”三个按钮，迷你地图在卡片数不少于 6 时出现。
 - 依赖（DAG）视图渲染 root 下全部卡片，依赖关系完整可见：活跃卡是 170 × 144 的完整卡，`done` / `dropped` 收成 170 × 44 的史行（状态图标 + 标题，点击进详情）；状态视图仍把已完结收进折叠区。
-- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及“先读 scope_get / card_get、完成后置 review”的约定，不复制描述；对 done 卡新建上游后，它及其仍为 done 的下游链回退为 doing，避免出现“上游未完成但下游已完成”。
+- 卡片底部有复制 prompt 按钮：只带 scope / 卡片的标题与 id，以及“先读 scope_get / card_get、完成后置 review”的约定，不复制描述。
 - 完整卡的底部右侧固定两个图标按钮：编辑（铅笔）与复制 prompt（剪贴板）。编辑弹窗可改标题与 `description`，`id` 只读，保存走 `card_update`；史行本身不带这两个按钮，编辑与复制在详情里完成，但悬停时同样有“+ 上游 / + 下游”快捷条。
 - 卡片详情标题行提供同样的编辑与复制 prompt 入口，行为与卡片节点一致：复制内容相同，编辑打开同一个弹窗；复制成功与失败都有即时反馈。
 
@@ -286,7 +286,6 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - id 与文件名一致，符合 id 规则；scope id 在 root 内唯一，card id 在 scope 内唯一。
 - `depends-on` 指向的卡片存在，不指向自身，不跨 scope；图中无环。
 - 状态值在四个枚举内；`archived/` 下的 scope 状态必须为 `done` 或 `abandoned`。
-- 有非终态下游依赖的卡片未被丢弃。
 - scope 归档时状态为 `done` 或 `abandoned`。
 - notes 引用的文件存在、路径安全、后缀为 `.md`；同一文件没有被多条 note 引用；`notes/` 中没有未被引用的孤儿文件时给出警告。
 - 每条错误包含文件路径、字段或对象、原因。

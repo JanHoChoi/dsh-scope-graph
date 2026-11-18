@@ -210,26 +210,15 @@ test('rejects the removed archived card state', () => withRoot(async root => {
   )
 }))
 
-test('rejects dropping a card with unfinished downstream', () => withRoot(async root => {
+test('drops a card without checking downstream states', () => withRoot(async root => {
   const scope = await createScope(root, { title: 'Demo' })
   const a = await createCard(root, scope.id, { title: 'A' })
-  await createCard(root, scope.id, { title: 'B', 'depends-on': [a.id] })
-  await assert.rejects(
-    () => updateCard(root, scope.id, a.id, { state: 'dropped' }),
-    error => error.code === 'invalid-state',
-  )
-}))
+  const b = await createCard(root, scope.id, { title: 'B', 'depends-on': [a.id] })
+  await updateCard(root, scope.id, a.id, { state: 'dropped' })
 
-test('allows dropping a card whose downstream is already terminal', () => withRoot(async root => {
-  const scope = await createScope(root, { title: 'Demo' })
-  const upstream = await createCard(root, scope.id, { title: '上游' })
-  const downstream = await createCard(root, scope.id, { title: '下游', 'depends-on': [upstream.id] })
-  await updateCard(root, scope.id, downstream.id, { state: 'dropped' })
-
-  await updateCard(root, scope.id, upstream.id, { state: 'dropped' })
   const cards = await listCards(root, scope.id)
-  assert.equal(cards.find(card => card.id === upstream.id).state, 'dropped')
-
+  assert.equal(cards.find(card => card.id === a.id).state, 'dropped')
+  assert.equal(cards.find(card => card.id === b.id).state, 'todo')
   const report = await doctor(root)
   assert.deepEqual(report.errors, [])
 }))

@@ -46,16 +46,6 @@ test('dagre lays successors to the right of their predecessors', () => {
 })
 
 
-import { doneChain } from '../client/graph.js'
-
-test('doneChain collects the done downstream chain of a done card', () => {
-  const cards = [card('a', 'done'), card('b', 'done', ['a']), card('c', 'doing', ['b']), card('d', 'done', ['c'])]
-  assert.deepEqual(doneChain(cards, 'a'), ['a', 'b', 'd'])
-  assert.deepEqual(doneChain(cards, 'b'), ['b', 'd'])
-  assert.deepEqual(doneChain(cards, 'c'), [])
-})
-
-
 import { layoutStatus } from '../client/graph.js'
 
 test('status layout puts groups in columns with headers', () => {
