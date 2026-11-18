@@ -23,7 +23,7 @@
 
 `id` 匹配 `[a-z0-9][a-z0-9-]*`，校验只按这条正则，不要求前缀。新对象由插件在创建时生成：scope 用 `s-` 前缀，card 用 `c-` 前缀，后接 6 位随机十六进制。创建工具不收 id 参数，建完从返回值里取。id 创建后不改；scope id 在 root 内唯一，card id 在 scope 内唯一。标题与 `description` 承载语义，id 只用来寻址。
 
-归档：把 scope 目录移到 `archived/`，要求全部卡片处于 `done` 或 `dropped`、scope 状态为 `done` 或 `abandoned`。归档只改变目录位置，不改 `state`；目录位置即归档状态。卡片没有归档操作。
+归档：把 scope 目录移到 `archived/`，只要求 scope 状态为 `done` 或 `abandoned`；卡片状态不影响归档，`abandoned` 的 scope 可以带着未完结卡片归档。归档只改变目录位置，不改 `state`；目录位置即归档状态。卡片没有归档操作。
 
 删除：只有 `archived/` 下的 scope 可以删除，`cards/` 与 `notes/` 一并移除，不可恢复。
 

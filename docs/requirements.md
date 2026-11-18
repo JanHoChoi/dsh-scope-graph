@@ -32,7 +32,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 1. scope id 与 card id 在创建时自动生成，创建后不变；scope id 在 root 内唯一，card id 在 scope 内唯一。
 2. `depends-on` 只引用同一 scope 内的 card；卡片图是 DAG；不存在悬空引用。
 3. 归档只由目录位置判定：scope 位于 `archived/` 即已归档；`scope.yaml` 的 `state` 不含 `archived`。
-4. scope 归档前，其全部卡片必须处于 `done` 或 `dropped`。
+4. scope 的状态与归档只看 scope 自身，不检查卡片状态：`abandoned` 的 scope 允许带着未完结卡片归档。
 5. 有下游卡片仍处于非终态（`todo`、`doing`、`review`）时，该卡片不能被丢弃；需要先删除或改写下游的 `depends-on`。
 6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
 7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
@@ -157,7 +157,7 @@ notes:
 | `scope_get` | 读取一个 scope 的字段与 notes 索引 |
 | `scope_create` | 新建 scope 目录与 `scope.yaml`；id 由 Host 生成 |
 | `scope_update` | 修改 scope 字段，包括状态 |
-| `scope_archive` | 把 scope 目录移动到 `archived/`；要求 scope 状态为 `done` 或 `abandoned` 且全部卡片处于 `done` 或 `dropped`；不改写 `state` |
+| `scope_archive` | 把 scope 目录移动到 `archived/`；只要求 scope 状态为 `done` 或 `abandoned`，卡片状态不影响归档；不改写 `state` |
 | `scope_delete` | 删除 `archived/` 下的 scope 及其 `cards/` 与 `notes/`；其他 scope 不受影响 |
 | `card_list` | 列出一个 scope 的卡片、状态与派生状态 |
 | `card_get` | 读取一张卡的字段与 notes 索引 |
@@ -262,7 +262,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - scope 标题栏常显“标记完成”与“放弃 scope”图标按钮；可用时 tooltip 说明动作，不可用时置灰并由 tooltip 说明原因。
 - 标记完成仅在 `active` 或 `paused` 可用，点击直接把状态设为 `done`，不弹二次确认。
 - 放弃 scope 在 `active`、`paused`、`done` 可用，点击直接把状态设为 `abandoned`，不弹二次确认；已归档 scope 的 `state` 只读。
-- scope 标题栏还提供恢复/暂停双态按钮与归档按钮：`active` 显示暂停，点击置 `paused`；`paused`、`done`、`abandoned` 显示恢复，点击置 `active`；归档仅在状态为 `done` 或 `abandoned` 且全部卡片终态时可用；不可用时置灰并由 tooltip 说明原因。
+- scope 标题栏还提供恢复/暂停双态按钮与归档按钮：`active` 显示暂停，点击置 `paused`；`paused`、`done`、`abandoned` 显示恢复，点击置 `active`；归档仅在状态为 `done` 或 `abandoned` 时可用，不检查卡片状态；不可用时置灰并由 tooltip 说明原因。
 - scope 的 `⋯` 菜单已移除；新建 scope 与选择数据目录只在左侧栏提供入口。
 - 已归档 scope 的删除入口使用垃圾桶图标并染危险色，保留二次确认；删除后该 scope 的卡片与 notes 一并移除。
 - 左下角 doctor 校验整个 root；scope 标题栏的 doctor 只校验当前 scope，两份报告分别保留，标题区分“全部”与“当前 scope”。
@@ -287,7 +287,6 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - `depends-on` 指向的卡片存在，不指向自身，不跨 scope；图中无环。
 - 状态值在四个枚举内；`archived/` 下的 scope 状态必须为 `done` 或 `abandoned`。
 - 有非终态下游依赖的卡片未被丢弃。
-- scope 归档前全部卡片处于 `done` 或 `dropped`。
 - scope 归档时状态为 `done` 或 `abandoned`。
 - notes 引用的文件存在、路径安全、后缀为 `.md`；同一文件没有被多条 note 引用；`notes/` 中没有未被引用的孤儿文件时给出警告。
 - 每条错误包含文件路径、字段或对象、原因。
@@ -315,7 +314,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 2. 在会话 A 创建卡片，在会话 B 读取同一张卡并继续；卡上没有会话记录，notes 足以恢复上下文。
 3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；不存在 inbox。
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
-5. scope 在全部卡片处于 `done` 或 `dropped`、状态为 `done` 或 `abandoned` 后才能归档；归档只改目录位置，不改 `state`；卡片没有归档状态。
+5. scope 状态为 `done` 或 `abandoned` 后即可归档，与卡片状态无关（`abandoned` 的 scope 可以带着未完结卡片归档）；归档只改目录位置，不改 `state`；卡片没有归档状态。
 6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件，root 之外的文件被拒绝。
 7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。

@@ -1095,13 +1095,9 @@ function ScopeBoard(props) {
     const canMarkDone = current.state === 'active' || current.state === 'paused'
     const canAbandon = current.archived !== true && current.state !== 'abandoned'
     const canChangeState = current.archived !== true
-    const allSettled = cards.filter(item => item.error === undefined).every(item => item.state === 'done' || item.state === 'dropped')
-    const canArchive = current.archived !== true && (current.state === 'done' || current.state === 'abandoned') && allSettled
-    const openCards = cards.filter(item => item.error === undefined && item.state !== 'done' && item.state !== 'dropped').length
+    const canArchive = current.archived !== true && (current.state === 'done' || current.state === 'abandoned')
     const blockedReason = current.archived === true ? '已归档 scope 不可修改状态' : `当前状态为「${stateLabel}」`
-    const archiveReason = current.state !== 'done' && current.state !== 'abandoned'
-      ? `当前状态为「${stateLabel}」，不能归档`
-      : `仍有 ${openCards} 张卡片未完结`
+    const archiveReason = `当前状态为「${stateLabel}」，不能归档`
     return (
       <div className="sg-header">
         <div className="sg-header-row">

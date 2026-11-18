@@ -105,21 +105,36 @@ test('rejects dependency cycles', () => withRoot(async root => {
   )
 }))
 
-test('archives scopes only when every card is terminal', () => withRoot(async root => {
+test('archives a scope without looking at card states', () => withRoot(async root => {
   const scope = await createScope(root, { title: 'Demo' })
   const a = await createCard(root, scope.id, { title: 'A' })
   const b = await createCard(root, scope.id, { title: 'B', 'depends-on': [a.id] })
 
-  await updateCard(root, scope.id, a.id, { state: 'done' })
-  await updateScope(root, scope.id, { state: 'done' })
   await assert.rejects(() => archiveScope(root, scope.id), error => error.code === 'invalid-state')
 
-  await updateCard(root, scope.id, b.id, { state: 'dropped' })
+  await updateScope(root, scope.id, { state: 'done' })
   await archiveScope(root, scope.id)
 
   const [listed] = await listScopes(root)
   assert.equal(listed.archived, true)
   assert.equal(listed.state, 'done')
+  const cards = await listCards(root, scope.id)
+  assert.equal(cards.find(card => card.id === b.id).state, 'todo')
+}))
+
+test('archives an abandoned scope with unfinished cards', () => withRoot(async root => {
+  const scope = await createScope(root, { title: 'Demo' })
+  const card = await createCard(root, scope.id, { title: 'A' })
+  await updateScope(root, scope.id, { state: 'abandoned' })
+  await archiveScope(root, scope.id)
+
+  const read = await readScope(root, scope.id)
+  assert.equal(read.archived, true)
+  assert.equal(read.scope.state, 'abandoned')
+  const cards = await listCards(root, scope.id)
+  assert.equal(cards.find(item => item.id === card.id).state, 'todo')
+  const report = await doctor(root)
+  assert.deepEqual(report.errors, [])
 }))
 
 test('writes note files and rejects duplicate references', () => withRoot(async root => {
