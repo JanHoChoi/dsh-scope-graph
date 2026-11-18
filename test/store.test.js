@@ -205,6 +205,20 @@ test('rejects dropping a card with unfinished downstream', () => withRoot(async 
   )
 }))
 
+test('allows dropping a card whose downstream is already terminal', () => withRoot(async root => {
+  const scope = await createScope(root, { title: 'Demo' })
+  const upstream = await createCard(root, scope.id, { title: '上游' })
+  const downstream = await createCard(root, scope.id, { title: '下游', 'depends-on': [upstream.id] })
+  await updateCard(root, scope.id, downstream.id, { state: 'dropped' })
+
+  await updateCard(root, scope.id, upstream.id, { state: 'dropped' })
+  const cards = await listCards(root, scope.id)
+  assert.equal(cards.find(card => card.id === upstream.id).state, 'dropped')
+
+  const report = await doctor(root)
+  assert.deepEqual(report.errors, [])
+}))
+
 test('rejects note references to missing files', () => withRoot(async root => {
   const scope = await createScope(root, { title: 'Demo' })
   const card = await createCard(root, scope.id, { title: 'A' })

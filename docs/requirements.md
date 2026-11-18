@@ -33,7 +33,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 2. `depends-on` 只引用同一 scope 内的 card；卡片图是 DAG；不存在悬空引用。
 3. 归档只由目录位置判定：scope 位于 `archived/` 即已归档；`scope.yaml` 的 `state` 不含 `archived`。
 4. scope 归档前，其全部卡片必须处于 `done` 或 `dropped`。
-5. 有未完成下游依赖的卡片不能被丢弃；需要先删除或改写下游的 `depends-on`。
+5. 有下游卡片仍处于非终态（`todo`、`doing`、`review`）时，该卡片不能被丢弃；需要先删除或改写下游的 `depends-on`。
 6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
 7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
 8. 插件不校验操作者身份。UI 与工具可以执行同样的操作，约定由静态约定段与 `scope_doc` 承载。
@@ -256,7 +256,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - scope 头部同时提供“写 note”与“新建卡片”：前者写 scope 级 note，后者是无依赖新建入口；卡片图的空态里也有同一个新建入口。
 - `review` 状态的卡片在详情标题行显示“确认完成”动作（对勾图标 + 文字），点击后置为 `done`；scope 头部显示待确认卡片数量。
 - 卡片详情的依赖关系在容器宽 ≥ 1040 时放进右栏 288 宽的上游与下游两段，窄宽改为单列并排在描述之后；点击上游/下游行就地展开描述与摘要，并提供“打开详情”入口，不直接跳转；两段头部各提供“新建上游 / 新建下游”入口，建立“建卡 + 补当前卡依赖”两步写。
-- 卡片状态切换用标题行三个图标加文字的动作按钮完成：开始（`todo` → `doing`，上游未完成时置灰）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`，有未完成下游时置灰）。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；`dropped` 卡片可恢复为 `todo`（开始位置变成恢复按钮，对标 scope 的 `abandoned` → `active`）；其余反向迁移界面不提供。
+- 卡片状态切换用标题行三个图标加文字的动作按钮完成：开始（`todo` → `doing`，上游未完成时置灰）、标记完成（`doing` / `review` → `done`）、丢弃（任意状态 → `dropped`，有非终态下游时置灰）。丢弃与放弃 scope 同级，是状态流转，不弹二次确认、不染危险色；`dropped` 卡片可恢复为 `todo`（开始位置变成恢复按钮，对标 scope 的 `abandoned` → `active`）；其余反向迁移界面不提供。
 - 已归档 scope 以中性 `archived` 标记取代状态圆点与状态色；左栏归档项只显示单行标题（溢出省略，悬停显示完整标题），不再重复卡片数与 `archived` 文字。归档与否由 `archived` 标志派生。
 - scope 与卡片的状态文本都直接使用英文状态值：scope 为 `active`、`paused`、`done`、`abandoned`，卡片为 `todo`、`doing`、`review`、`done`、`dropped`；状态操作按钮与计数文案仍用中文。
 - scope 标题栏常显“标记完成”与“放弃 scope”图标按钮；可用时 tooltip 说明动作，不可用时置灰并由 tooltip 说明原因。
@@ -286,7 +286,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - id 与文件名一致，符合 id 规则；scope id 在 root 内唯一，card id 在 scope 内唯一。
 - `depends-on` 指向的卡片存在，不指向自身，不跨 scope；图中无环。
 - 状态值在四个枚举内；`archived/` 下的 scope 状态必须为 `done` 或 `abandoned`。
-- 有未完成下游依赖的卡片未被丢弃。
+- 有非终态下游依赖的卡片未被丢弃。
 - scope 归档前全部卡片处于 `done` 或 `dropped`。
 - scope 归档时状态为 `done` 或 `abandoned`。
 - notes 引用的文件存在、路径安全、后缀为 `.md`；同一文件没有被多条 note 引用；`notes/` 中没有未被引用的孤儿文件时给出警告。
