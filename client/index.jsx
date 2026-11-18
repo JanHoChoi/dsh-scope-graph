@@ -750,8 +750,7 @@ function ScopeBoard(props) {
   }
 
   function openNewCard(relation = 'root', anchorId = '') {
-    const prefill = relation === 'successor' ? anchorId : ''
-    setDraft({ cardDeps: prefill })
+    setDraft({})
     setDialog({ kind: 'newCard', relation, anchorId })
   }
 
@@ -823,12 +822,11 @@ function ScopeBoard(props) {
     }
     const relation = dialog.relation ?? 'root'
     const anchorId = dialog.anchorId ?? ''
-    const deps = (draft.cardDeps ?? '').split(',').map(item => item.trim()).filter(Boolean)
     const created = await call('card_create', {
       scope: current.id,
       title,
       description: (draft.cardDescription ?? '').trim() || title,
-      'depends-on': deps,
+      'depends-on': relation === 'successor' && anchorId !== '' ? [anchorId] : [],
     })
     if (!created) return
     const id = created.card.id
@@ -1699,10 +1697,6 @@ function ScopeBoard(props) {
           <div className="sg-field">
             <span className="sg-field-label">描述（可选）</span>
             <textarea className="sg-textarea" value={draft.cardDescription ?? ''} onChange={event => setDraft({ ...draft, cardDescription: event.target.value })} />
-          </div>
-          <div className="sg-field">
-            <span className="sg-field-label">依赖卡 id（逗号分隔）</span>
-            <input className="sg-input" value={draft.cardDeps ?? ''} onChange={event => setDraft({ ...draft, cardDeps: event.target.value })} />
           </div>
           {actionError ? <div className="sg-error-text">{actionError}</div> : null}
           <div className="sg-dialog-actions">
