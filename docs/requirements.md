@@ -29,7 +29,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 
 结构不变量：
 
-1. scope id 在 root 内唯一，card id 在 scope 内唯一；两者创建后不变。
+1. scope id 与 card id 在创建时自动生成，创建后不变；scope id 在 root 内唯一，card id 在 scope 内唯一。
 2. `depends-on` 只引用同一 scope 内的 card；卡片图是 DAG；不存在悬空引用。
 3. 归档只由目录位置判定：scope 位于 `archived/` 即已归档；`scope.yaml` 的 `state` 不含 `archived`。
 4. scope 归档前，其全部卡片必须处于 `done` 或 `dropped`。
@@ -70,7 +70,7 @@ scope 归档时整个目录移动到 `archived/`，内部结构不变，`scope.y
 
 ```yaml
 version: 1
-id: auth-refactor
+id: s-4f2a9c
 title: 登录模块重构
 state: active            # active | paused | done | abandoned
 created: 2026-11-12T01:30:00+08:00
@@ -86,14 +86,14 @@ notes:
 
 ```yaml
 version: 1
-id: refresh-token-extract
-scope: auth-refactor
+id: c-81b7de
+scope: s-4f2a9c
 title: 抽出 refreshToken 并补单测
 state: doing             # todo | doing | review | done | dropped
 created: 2026-11-12T01:30:00+08:00
 description: 把 refreshToken 从 view-logic 迁到 logic/auth 并覆盖过期与并发
 depends-on:
-  - token-service-extract
+  - c-3c05aa
 notes:
   - 决策：用事件回调而不是 Promise；原因是现有调用方都是事件驱动。
   - file: refresh-token-decision.md
@@ -113,9 +113,12 @@ notes:
 
 ### id 规则
 
-- 匹配 `[a-z0-9][a-z0-9-]*`，不得以连字符开头或结尾。
+- 匹配 `[a-z0-9][a-z0-9-]*`，不得以连字符开头或结尾；校验只按这条正则，不要求前缀。
+- 新对象由插件在创建时生成，UI 与工具都不收 id：scope 用 `s-` 前缀，card 用 `c-` 前缀，后接 6 位十六进制随机后缀，如 `s-4f2a9c`、`c-81b7de`。
+- 生成时检查占用，冲突就重新抽取；scope id 在 root 内唯一（含 `archived/`），card id 在 scope 内唯一。
 - scope id 是目录名与 `scope.yaml` 中 `id` 的值；card id 是文件名与 `card.yaml` 中 `id` 的值。
 - 标题可以修改，id 不可修改。重命名需要新建对象并迁移引用，v1 不提供。
+- 标题与 `description` 承载语义，id 只是寻址用的稳定标识；新对象的 id 从创建结果里读。
 
 ## 状态
 
@@ -152,15 +155,15 @@ notes:
 |---|---|
 | `scope_list` | 列出 root 下的 scope 与状态 |
 | `scope_get` | 读取一个 scope 的字段与 notes 索引 |
-| `scope_create` | 新建 scope 目录与 `scope.yaml` |
+| `scope_create` | 新建 scope 目录与 `scope.yaml`；id 由 Host 生成 |
 | `scope_update` | 修改 scope 字段，包括状态 |
 | `scope_archive` | 把 scope 目录移动到 `archived/`；要求 scope 状态为 `done` 或 `abandoned` 且全部卡片处于 `done` 或 `dropped`；不改写 `state` |
 | `scope_delete` | 删除 `archived/` 下的 scope 及其 `cards/` 与 `notes/`；其他 scope 不受影响 |
 | `card_list` | 列出一个 scope 的卡片、状态与派生状态 |
 | `card_get` | 读取一张卡的字段与 notes 索引 |
-| `card_create` | 新建卡片并校验 id 与 `depends-on` |
+| `card_create` | 新建卡片并校验 `depends-on`；id 由 Host 生成 |
 | `card_update` | 修改卡片字段、状态与 `depends-on` |
-| `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖 |
+| `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖；拆出的卡 id 由 Host 生成 |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
 | `scope_config` | 读取或设置 root；设置时通过 configEditor 持久化到 profile 配置 |
@@ -217,7 +220,7 @@ notes:
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
-- scope id 与 card id 创建后不改，改标题不动 id。
+- scope id 与 card id 在创建时生成，不可改；改标题不动 id。
 ```
 
 ### 渐进式披露
@@ -265,6 +268,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 左下角 doctor 校验整个 root；scope 标题栏的 doctor 只校验当前 scope，两份报告分别保留，标题区分“全部”与“当前 scope”。
 - v1 只注册一个左侧栏条目与一个主区面板，不注册更多入口；不做拖拽排版、甘特图与复杂筛选。
 - 新建入口有三处：scope 头部的无依赖新建、卡片悬停时浮出的“+ 上游 / + 下游”快捷条（完整卡与史行都有）、卡片详情依赖区的“新建上游 / 新建下游”。新建上游是“建卡 + 补当前卡依赖”两步写，第二步失败时提示手动补边。
+- 新建 scope 与新建卡片的弹窗只收标题、描述与依赖，不收 id：id 由 Host 生成并随创建结果返回；建完 scope 自动选中新 scope，建完卡片自动选中新卡片。
 - 状态视图按 `depends-on` 派生分组为可开始、进行中、等待前置；两种视图都走 React Flow、共用同一个卡片组件（同样支持平移/缩放/拖拽），状态视图不画依赖边；视图选择只影响展示，不改变数据。
 - 卡片图撑满主区剩余高度：首次进入与切换 scope 时按 1.0 的可读比例打开（整图放得下居中，放不下从左上开始），图比视口大时靠平移、迷你地图与“适应”按钮看全；“适应”按全图缩放，允许低于 1.0；画布提供“适应 / 缩小 / 放大”三个按钮，迷你地图在卡片数不少于 6 时出现。
 - 依赖（DAG）视图渲染 root 下全部卡片，依赖关系完整可见：活跃卡是 170 × 144 的完整卡，`done` / `dropped` 收成 170 × 44 的史行（状态图标 + 标题，点击进详情）；状态视图仍把已完结收进折叠区。
@@ -317,6 +321,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
 9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。
 10. 已归档 scope 可删除，`cards/` 与 `notes/` 一并移除；未归档 scope 的删除请求被拒绝。
+11. 新建 scope 与卡片不输入 id；生成的 id 形如 `s-4f2a9c`、`c-81b7de`，同一 root 内不重复；UI 建完自动选中新对象。
 
 ## 待定
 

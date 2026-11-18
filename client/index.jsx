@@ -598,6 +598,7 @@ function ScopeBoard(props) {
   }, [flow, graphView, flowSignature])
 
 
+  /** 执行一个 UI action：成功返回响应体（含新建对象），失败写入 actionError 并返回 false。 */
   async function call(action, payload) {
     setBusy(true)
     setActionError('')
@@ -612,7 +613,7 @@ function ScopeBoard(props) {
         setActionError(body.message || '操作失败')
         return false
       }
-      return true
+      return body
     } catch (callError) {
       setActionError(String(callError?.message ?? callError))
       return false
@@ -801,37 +802,36 @@ function ScopeBoard(props) {
   }
 
   async function submitNewScope() {
-    const id = (draft.scopeId ?? '').trim()
     const title = (draft.scopeTitle ?? '').trim()
-    if (id === '' || title === '') {
-      setActionError('scope 需要 id 与标题')
+    if (title === '') {
+      setActionError('scope 需要标题')
       return
     }
-    const created = await call('scope_create', { id, title: title })
-    if (created) {
-      setSelectedScopeId(id)
-      setView('board')
-      setDialog(null)
-      setDraft({})
-    }
+    const created = await call('scope_create', { title })
+    if (!created) return
+    setSelectedScopeId(created.scope.id)
+    setView('board')
+    setDialog(null)
+    setDraft({})
   }
 
   async function submitNewCard() {
-    const id = (draft.cardId ?? '').trim()
     const title = (draft.cardTitle ?? '').trim()
-    if (id === '' || title === '') {
-      setActionError('卡片需要 id 与标题')
+    if (title === '') {
+      setActionError('卡片需要标题')
       return
     }
     const relation = dialog.relation ?? 'root'
     const anchorId = dialog.anchorId ?? ''
     const deps = (draft.cardDeps ?? '').split(',').map(item => item.trim()).filter(Boolean)
     const created = await call('card_create', {
-      scope: current.id, id, title,
+      scope: current.id,
+      title,
       description: (draft.cardDescription ?? '').trim() || title,
       'depends-on': deps,
     })
     if (!created) return
+    const id = created.card.id
     if (relation === 'predecessor' && anchorId !== '') {
       const anchor = cards.find(item => item.id === anchorId)
       if (anchor !== undefined) {
@@ -1646,10 +1646,6 @@ function ScopeBoard(props) {
         <div className="sg-dialog">
           {titleRow('新建 scope')}
           <div className="sg-field">
-            <span className="sg-field-label">id</span>
-            <input className="sg-input" placeholder="如 auth-refactor" value={draft.scopeId ?? ''} onChange={event => setDraft({ ...draft, scopeId: event.target.value })} />
-          </div>
-          <div className="sg-field">
             <span className="sg-field-label">标题</span>
             <input className="sg-input" placeholder="如 登录模块重构" value={draft.scopeTitle ?? ''} onChange={event => setDraft({ ...draft, scopeTitle: event.target.value })} />
           </div>
@@ -1696,10 +1692,6 @@ function ScopeBoard(props) {
       content = (
         <div className="sg-dialog">
           {titleRow(dialogTitle, dialogCaption)}
-          <div className="sg-field">
-            <span className="sg-field-label">id</span>
-            <input className="sg-input" placeholder="如 refresh-extract" value={draft.cardId ?? ''} onChange={event => setDraft({ ...draft, cardId: event.target.value })} />
-          </div>
           <div className="sg-field">
             <span className="sg-field-label">标题</span>
             <input className="sg-input" value={draft.cardTitle ?? ''} onChange={event => setDraft({ ...draft, cardTitle: event.target.value })} />

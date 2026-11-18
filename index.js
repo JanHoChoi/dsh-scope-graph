@@ -26,7 +26,7 @@ const CONVENTIONS = `## Scope Graph
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
-- scope id 与 card id 创建后不改，改标题不动 id。`
+- scope id 与 card id 在创建时生成，不可改；改标题不动 id。`
 
 function json(res, status, body) {
   res.writeHead(status, {
