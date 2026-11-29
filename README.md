@@ -1,5 +1,7 @@
 # dsh-scope-graph
 
+[![CI](https://github.com/JanHoChoi/dsh-scope-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/JanHoChoi/dsh-scope-graph/actions/workflows/ci.yml)
+
 DeepSeek Harness(DSH)插件：为插件设置中配置的 `root` 目录提供跨会话的 scope 与卡片管理。
 
 人通过 DSH 左侧栏的插件条目打开主区面板，浏览 scope、卡片与 notes，回忆“现在做到哪、下一步是什么”；agent 通过工具读写同一批 YAML 与 Markdown 文件。
@@ -15,6 +17,7 @@ DeepSeek Harness(DSH)插件：为插件设置中配置的 `root` 目录提供跨
   ```
 
 - 开发时用 `npm run watch` 监听 `client/` 重新打包。
+- 运行测试用 `npm test`，走 Node 内置测试运行器。
 
 运行时数据存放在插件设置的 `root` 目录，不在本仓库内。
 

@@ -45,6 +45,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
+    "test": "node --test",
     "prepare": "node scripts/build.mjs"
   }
 }
