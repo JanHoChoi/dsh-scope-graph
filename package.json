@@ -2,6 +2,7 @@
   "name": "dsh-scope-graph",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Scope 与卡片图管理插件：用 YAML 文件跨会话管理 scope、卡片与 notes。",
   "type": "module",
   "engines": {
