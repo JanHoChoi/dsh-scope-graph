@@ -41,7 +41,9 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 
 ## 目录布局
 
-`root` 在插件设置中配置，没有默认值。首次使用时 UI 提示选择目录。目录位置是 scope 归档与否的唯一判定；`scope.yaml` 的 `state` 只描述生命周期结果。
+`root` 在插件设置中配置，没有默认值。首次使用时 UI 提示选择目录。设置 root 时路径必须已存在且是目录；工具与 UI 共用这一校验，非法路径不写入 profile。已配置但当前不可用的 root，所有数据工具报 `root-not-found` 或 `root-not-directory`，不伪装成空数据。
+
+目录位置是 scope 归档与否的唯一判定；`scope.yaml` 的 `state` 只描述生命周期结果。
 
 ```text
 <root>/
@@ -166,7 +168,7 @@ notes:
 | `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖；拆出的卡 id 由 Host 生成 |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
-| `scope_config` | 读取或设置 root；设置时通过 configEditor 持久化到 profile 配置 |
+| `scope_config` | 无参数只读；带 root 时校验必须是已存在目录，并通过 configEditor 持久化到 profile 配置 |
 | `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
 
 依赖边通过 `card_create` / `card_update` 的 `depends-on` 字段维护；`card_split` 会重定向下游边并保持无环、无悬空。
@@ -210,7 +212,7 @@ notes:
 - 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、scope_doc
 - 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
-- 配置：scope_config
+- 配置：scope_config（无参数读取；带 root 是写入，必须指向已存在目录）
 依赖边用 card_update 的 depends-on 字段补。
 
 规则：
@@ -316,7 +318,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. scope 状态为 `done` 或 `abandoned` 后即可归档，与卡片状态无关（`abandoned` 的 scope 可以带着未完结卡片归档）；归档只改目录位置，不改 `state`；卡片没有归档状态。
 6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件，root 之外的文件被拒绝。
-7. `scope_config` 能读回 root；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
+7. `scope_config` 能读回 root；设置不存在的路径或文件路径时拒绝且配置不变；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
 8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
 9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。
 10. 已归档 scope 可删除，`cards/` 与 `notes/` 一并移除；未归档 scope 的删除请求被拒绝。

@@ -13,6 +13,8 @@
 └─ archived/<scope-id>/...
 ```
 
+设置 root 时路径必须已存在且是目录；工具与 UI 都不会保存无效路径。root 配置存在但当前不可用时，数据工具报 `root-not-found` 或 `root-not-directory`，不会返回空列表。
+
 `scope.yaml` 字段：`version`、`id`、`title`、`state`、`created`、`non-goals`、`notes`。`state` 取 `active`、`paused`、`done`、`abandoned`。
 
 `card.yaml` 字段：`version`、`id`、`scope`、`title`、`state`、`created`、`description`、`depends-on`、`notes`。`state` 取 `todo`、`doing`、`review`、`done`、`dropped`。`done` 与 `dropped` 是终态，卡片没有归档状态。

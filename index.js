@@ -1,10 +1,9 @@
-import { stat } from 'node:fs/promises'
 import { watch } from 'node:fs'
 import { resolve } from 'node:path'
 import { createTools } from './lib/tools.js'
 import { runAction } from './lib/actions.js'
 import { openWithDefaultApp } from './lib/open.js'
-import { ScopeGraphError, doctor, readState, rootOf } from './lib/store.js'
+import { ScopeGraphError, assertRoot, doctor, readState, rootOf } from './lib/store.js'
 
 export const inject = ['tools', 'systemPrompt']
 
@@ -16,7 +15,7 @@ const CONVENTIONS = `## Scope Graph
 - 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、scope_doc
 - 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
-- 配置：scope_config
+- 配置：scope_config（无参数读取；带 root 是写入，必须指向已存在目录）
 依赖边用 card_update 的 depends-on 字段补。
 
 规则：
@@ -235,11 +234,7 @@ export function apply(ctx, config = {}) {
               return
             }
             const resolved = resolve(root)
-            const info = await stat(resolved)
-            if (!info.isDirectory()) {
-              json(res, 400, { ok: false, code: 'invalid-input', message: 'root 必须是目录' })
-              return
-            }
+            await assertRoot(resolved)
             await editor.edit(entry, current => ({ ...current, root: resolved }))
             state.setRoot(resolved)
             json(res, 200, { ok: true, root: resolved })
