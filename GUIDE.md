@@ -39,7 +39,7 @@ notes 条目有三种形式：
 - `{summary, file}`：一句话索引加正文文件。
 - `{file}`：只有正文文件。
 
-正文文件位于 `<scope>/notes/`，是扁平 `.md` 文件名。正文是事实的家；YAML 中的 summary 只做索引，不重复正文。
+正文文件位于 `<scope>/notes/`，是扁平 `.md` 文件名。正文是事实的家；YAML 中的 summary 只做索引，不重复正文。读取正文用 `note_get(scope, file)`，返回正文、owner 与绝对路径；不要自行拼接 root 或 scope 目录。
 
 写作规则：
 

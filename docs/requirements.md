@@ -151,7 +151,7 @@ notes:
 
 ## 工具
 
-工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `read` 工具读取。`card_list` 例外：默认返回调度视图，`detail` 为 true 时才返回完整字段。
+工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `note_get` 读取，`read` 仍可用于其它文件。`card_list` 例外：默认返回调度视图，`detail` 为 true 时才返回完整字段。
 
 | 工具 | 作用 |
 |---|---|
@@ -167,6 +167,7 @@ notes:
 | `card_update` | 修改卡片字段、状态与 `depends-on` |
 | `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖；拆出的卡 id 由 Host 生成 |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
+| `note_get` | 按 scope 与文件名读取被引用的 note 正文，返回 owner 与绝对路径；拒绝越权文件名、未引用文件与缺失文件 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
 | `scope_config` | 无参数只读；带 root 时校验必须是已存在目录，并通过 configEditor 持久化到 profile 配置 |
 | `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
@@ -206,10 +207,10 @@ notes:
 ```text
 ## Scope Graph
 
-本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，正文在同目录 notes/*.md。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
+本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，note 正文用 note_get 读取。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
 
 工具：
-- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、scope_doc
+- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、note_get（note 正文）、scope_doc
 - 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
 - 配置：scope_config（无参数读取；带 root 是写入，必须指向已存在目录）
@@ -222,6 +223,7 @@ notes:
 - state 只写真实状态；done 只在人确认后写，没有自动判据。
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
+- 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
 - scope id 与 card id 在创建时生成，不可改；改标题不动 id。
 ```
@@ -323,6 +325,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 9. 按 `workflow` 约定执行：一张卡做完停在 `review`，未确认不推进下游；人确认后 agent 才可以置为 `done`。
 10. 已归档 scope 可删除，`cards/` 与 `notes/` 一并移除；未归档 scope 的删除请求被拒绝。
 11. 新建 scope 与卡片不输入 id；生成的 id 形如 `s-4f2a9c`、`c-81b7de`，同一 root 内不重复；UI 建完自动选中新对象。
+12. `note_get` 能读取 scope 或 card 引用的正文并返回 owner；未引用、缺失或非法文件名被拒绝；任意数据工具在 root 不存在或不是目录时报明确错误，不返回空列表。
 
 ## 待定
 

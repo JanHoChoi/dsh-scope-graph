@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createCard, createScope, writeNote } from '../lib/store.js'
 import { createTools } from '../lib/tools.js'
 
 async function withRoot(fn) {
@@ -39,6 +40,8 @@ test('static conventions mention direction confirmation', async () => {
   const requirementsText = await readFile(new URL('../docs/requirements.md', import.meta.url), 'utf8')
   assert.ok(indexSource.includes(line))
   assert.ok(requirementsText.includes(line))
+  assert.ok(indexSource.includes('读取 note 正文用 note_get'))
+  assert.ok(requirementsText.includes('读取 note 正文用 note_get'))
 })
 
 test('data tools reject a missing root instead of returning empty data', () => withRoot(async root => {
@@ -85,4 +88,32 @@ test('scope_config rejects invalid paths without persisting them', () => withRoo
   assert.equal(accepted.root, root)
   assert.equal(edits, 1)
   assert.equal(state.root, root)
+}))
+
+test('note_get returns a referenced note with its owner and path', () => withRoot(async root => {
+  const scope = await createScope(root, { title: 'Demo' })
+  const card = await createCard(root, scope.id, { title: 'A' })
+  await writeNote(root, scope.id, { owner: 'card', card: card.id, file: 'decision.md', content: '# 决定\n' })
+
+  const noteGet = createTools({}, { getRoot: () => root }).find(tool => tool.name === 'note_get')
+  const result = await noteGet.execute({ scope: scope.id, file: 'decision.md' })
+  assert.equal(result.ok, true)
+  assert.equal(result.note.content, '# 决定\n')
+  assert.deepEqual(result.note.owner, { kind: 'card', id: card.id })
+  assert.equal(result.note.path, join(root, 'scopes', scope.id, 'notes', 'decision.md'))
+
+  await rm(result.note.path)
+  const missingFile = await noteGet.execute({ scope: scope.id, file: 'decision.md' })
+  assert.equal(missingFile.ok, false)
+  assert.equal(missingFile.code, 'not-found')
+
+  const unsafe = await noteGet.execute({ scope: scope.id, file: '../escape.md' })
+  assert.equal(unsafe.ok, false)
+  assert.equal(unsafe.code, 'invalid-input')
+
+  const unreferenced = join(root, 'scopes', scope.id, 'notes', 'orphan.md')
+  await writeFile(unreferenced, 'orphan')
+  const missingReference = await noteGet.execute({ scope: scope.id, file: 'orphan.md' })
+  assert.equal(missingReference.ok, false)
+  assert.equal(missingReference.code, 'not-found')
 }))

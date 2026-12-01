@@ -9,10 +9,10 @@ export const inject = ['tools', 'systemPrompt']
 
 const CONVENTIONS = `## Scope Graph
 
-本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，正文在同目录 notes/*.md。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
+本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，note 正文用 note_get 读取。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
 
 工具：
-- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、scope_doc
+- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、note_get（note 正文）、scope_doc
 - 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
 - 配置：scope_config（无参数读取；带 root 是写入，必须指向已存在目录）
@@ -25,6 +25,7 @@ const CONVENTIONS = `## Scope Graph
 - state 只写真实状态；done 只在人确认后写，没有自动判据。
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
+- 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
 - scope id 与 card id 在创建时生成，不可改；改标题不动 id。`
 
