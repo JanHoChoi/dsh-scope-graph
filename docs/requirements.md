@@ -149,7 +149,7 @@ notes:
 
 ## 工具
 
-工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `read` 工具读取。
+工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `read` 工具读取。`card_list` 例外：默认返回调度视图，`detail` 为 true 时才返回完整字段。
 
 | 工具 | 作用 |
 |---|---|
@@ -159,7 +159,7 @@ notes:
 | `scope_update` | 修改 scope 字段，包括状态 |
 | `scope_archive` | 把 scope 目录移动到 `archived/`；只要求 scope 状态为 `done` 或 `abandoned`，卡片状态不影响归档；不改写 `state` |
 | `scope_delete` | 删除 `archived/` 下的 scope 及其 `cards/` 与 `notes/`；其他 scope 不受影响 |
-| `card_list` | 列出一个 scope 的卡片、状态与派生状态 |
+| `card_list` | 列出一个 scope 的卡片调度视图（id、标题、状态、ready、blocked、depends-on），可按键状态过滤与限条数；正文与 notes 索引用 `card_get` |
 | `card_get` | 读取一张卡的字段与 notes 索引 |
 | `card_create` | 新建卡片并校验 `depends-on`；id 由 Host 生成 |
 | `card_update` | 修改卡片字段、状态与 `depends-on` |
@@ -207,7 +207,7 @@ notes:
 本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，正文在同目录 notes/*.md。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
 
 工具：
-- 读：scope_list、scope_get、card_list、card_get、scope_doc
+- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、scope_doc
 - 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
 - 校验：scope_doctor
 - 配置：scope_config
@@ -215,6 +215,7 @@ notes:
 
 规则：
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
+- card_list 只给调度视图（id／标题／状态／ready／blocked／依赖），不含 description 与 notes 索引；要看正文用 card_get 单卡取，不要为了读正文拉整张表。
 - 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
 - state 只写真实状态；done 只在人确认后写，没有自动判据。
 - 卡片完成先置 review 并停下，人确认后才可置 done；一次只推进一张卡，细节与例外见 scope_doc('workflow')。
