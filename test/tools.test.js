@@ -27,7 +27,8 @@ test('scope_doc indexes format, notes and workflow', async () => {
 test('scope_doc returns the workflow rules', async () => {
   const result = await scopeDoc.execute({ topic: 'workflow' })
   assert.equal(result.topic, 'workflow')
-  assert.match(result.content, /不改卡片状态/)
+  assert.match(result.content, /开工时把卡片从 `todo` 置为 `doing`/)
+  assert.match(result.content, /完成后不置 `review` 或 `done`/)
   assert.match(result.content, /回报/)
   assert.match(result.content, /一张卡/)
   assert.match(result.content, /新建 scope/)
@@ -44,8 +45,8 @@ test('static conventions mention direction confirmation', async () => {
   assert.ok(requirementsText.includes('读取 note 正文用 note_get'))
 })
 
-test('static conventions keep card state human-owned', async () => {
-  const line = '卡片状态由人推进：agent 不改卡片状态'
+test('static conventions give agents only the doing step', async () => {
+  const line = 'state 只在开工时写：把卡片从 todo 置为 doing'
   const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8')
   const requirementsText = await readFile(new URL('../docs/requirements.md', import.meta.url), 'utf8')
   assert.ok(indexSource.includes(line))

@@ -80,7 +80,7 @@ test('cardNodeSignature ignores object identity so polling can reuse cached node
   assert.equal(cardNodeSignature(cards.map(item => ({ ...item })), '演示 scope'), cardNodeSignature(cards, '演示 scope'))
 })
 
-test('buildCardPrompt only carries ids and the no-state-change rule', () => {
+test('buildCardPrompt carries ids, the doing step and the no-state-change rule', () => {
   const scope = { id: 's1', title: '登录重构' }
   const target = { id: 'c1', title: '迁移 refresh', description: '覆盖并发', state: 'todo', 'depends-on': ['a'] }
   const prompt = buildCardPrompt(scope, target)
@@ -88,6 +88,7 @@ test('buildCardPrompt only carries ids and the no-state-change rule', () => {
   assert.match(prompt, /s1/)
   assert.match(prompt, /c1/)
   assert.match(prompt, /scope_get/)
+  assert.match(prompt, /开工时把卡片从 todo 置为 doing/)
   assert.match(prompt, /不要改卡片状态/)
   assert.doesNotMatch(prompt, /review|done/)
   assert.equal(prompt.split('\n').length, 2)

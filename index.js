@@ -22,7 +22,7 @@ const CONVENTIONS = `## Scope Graph
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
 - card_list 只给调度视图（id／标题／状态／ready／blocked／依赖），不含 description 与 notes 索引；要看正文用 card_get 单卡取，不要为了读正文拉整张表。
 - 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
-- state 只写真实状态，卡片状态由人推进：agent 不改卡片状态，完成一张卡后回报改动、证据与风险并停下；一次只推进一张卡，细节见 scope_doc('workflow')。
+- state 只在开工时写：把卡片从 todo 置为 doing（已是 doing 就不动），完成不改状态，回报改动、证据与风险并停下；一次只推进一张卡，细节见 scope_doc('workflow')。
 - 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。

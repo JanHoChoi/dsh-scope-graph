@@ -105,10 +105,10 @@ export function cardNodeSignature(cards, scopeTitle = '') {
   ])
 }
 
-/** 组织一段可直接粘到新会话的开工 prompt：只带定位信息与不改状态的约定，描述由 agent 用工具读取。 */
+/** 组织一段可直接粘到新会话的开工 prompt：只带定位信息与开工置 doing、完成不改状态的约定，描述由 agent 用工具读取。 */
 export function buildCardPrompt(scope, card) {
   return [
     `推进 scope「${scope.title || scope.id || '未命名 scope'}」（id: ${scope.id}）里的卡片「${card.title || card.id}」（id: ${card.id}）。`,
-    '先用 scope_get / card_get 读取它的描述与 depends-on，再按描述实现；完成后不要改卡片状态，把改动、证据与风险回报给我并停下。',
+    '先用 scope_get / card_get 读取它的描述与 depends-on；开工时把卡片从 todo 置为 doing（已是 doing 就不动），再按描述实现；完成后不要改卡片状态，把改动、证据与风险回报给我并停下。',
   ].join('\n')
 }
