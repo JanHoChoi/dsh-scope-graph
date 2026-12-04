@@ -87,6 +87,7 @@ test('data tools reject a missing root instead of returning empty data', () => w
   assert.equal(result.ok, false)
   assert.equal(result.code, 'root-not-found')
   assert.match(result.message, /missing/)
+  assert.match(result.hint, /插件设置/)
 }))
 
 test('card_split 拆卡、重定向下游并把原卡置为 dropped', () => withRoot(async root => {
@@ -122,6 +123,7 @@ test('card_split 拒绝成环且不写文件', () => withRoot(async root => {
   })
   assert.equal(result.ok, false)
   assert.equal(result.code, 'invalid-dependency')
+  assert.match(result.hint, /成环/)
 
   const cards = await get('card_get').execute({ scope: scope.id, detail: true })
   assert.equal(cards.cards.length, 2)

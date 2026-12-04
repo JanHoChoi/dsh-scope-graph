@@ -164,6 +164,8 @@ notes:
 | `note_get` | 按 scope 与文件名读取被引用的 note 正文，返回 owner 与绝对路径；拒绝越权文件名、未引用文件与缺失文件 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
 
+工具失败时返回 `{ ok: false, code, message }`；当错误码有通用处置方式时另带 `hint`。hint 只在出错时出现，不进入常驻上下文。
+
 依赖边通过 `card_create` / `card_update` 的 `depends-on` 字段维护；图必须无环、无悬空。拆卡用 `card_split` 一次完成：建出新卡、把所有下游依赖改到新卡、原卡置为 `dropped`；写盘前做全图依赖与成环校验，校验失败时不写任何文件。
 
 scope 生命周期与配置不开放给 agent：新建、改状态、归档、删除 scope 与设置 root 只走 UI。UI 的写操作与 `card_create` / `card_update` / `note_write` 写同一批文件。
