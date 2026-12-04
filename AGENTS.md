@@ -19,7 +19,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）插件：在用户配置的 `root` 
 - `type`：`feat`、`fix`、`docs`、`refactor`、`test`、`chore`、`perf`、`build`。
 - `scope` 可选，用英文小写，如 `host`、`client`、`docs`。
 - 描述、正文与 footer 用中文；一次提交只做一件事。
-- 示例：`feat(host): 增加 scope_create 工具`。
+- 示例：`feat(host): 增加 card_create 工具`。
 - 提交前运行 `git diff --check`。
 
 ## 文档规范

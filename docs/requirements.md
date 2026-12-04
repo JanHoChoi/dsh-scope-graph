@@ -36,12 +36,12 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 5. 卡片状态与依赖解耦：`depends-on` 只用于展示与派生 `blocked` / `ready`，不限制任何状态迁移，丢弃卡片也不检查下游。
 6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
 7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
-8. 插件不校验操作者身份。UI 与工具可以执行同样的操作，约定由静态约定段与 `scope_doc` 承载。
+8. 插件不校验操作者身份。agent 工具只覆盖读、建卡、改卡与笔记；scope 生命周期与 root 配置只走 UI。约定由静态约定段与 `scope_doc` 承载。
 9. scope 归档前状态必须为 `done` 或 `abandoned`。
 
 ## 目录布局
 
-`root` 在插件设置中配置，没有默认值。首次使用时 UI 提示选择目录。设置 root 时路径必须已存在且是目录；工具与 UI 共用这一校验，非法路径不写入 profile。已配置但当前不可用的 root，所有数据工具报 `root-not-found` 或 `root-not-directory`，不伪装成空数据。
+`root` 在插件设置中配置，没有默认值。首次使用时 UI 提示选择目录。设置 root 时路径必须已存在且是目录；UI 与工具共用这一校验，非法路径不写入 profile。已配置但当前不可用的 root，所有数据工具报 `root-not-found` 或 `root-not-directory`，不伪装成空数据。
 
 目录位置是 scope 归档与否的唯一判定；`scope.yaml` 的 `state` 只描述生命周期结果。
 
@@ -116,7 +116,7 @@ notes:
 ### id 规则
 
 - 匹配 `[a-z0-9][a-z0-9-]*`，不得以连字符开头或结尾；校验只按这条正则，不要求前缀。
-- 新对象由插件在创建时生成，UI 与工具都不收 id：scope 用 `s-` 前缀，card 用 `c-` 前缀，后接 6 位十六进制随机后缀，如 `s-4f2a9c`、`c-81b7de`。
+- 新对象由插件在创建时生成，UI 与创建工具都不收 id：scope 用 `s-` 前缀，card 用 `c-` 前缀，后接 6 位十六进制随机后缀，如 `s-4f2a9c`、`c-81b7de`。
 - 生成时检查占用，冲突就重新抽取；scope id 在 root 内唯一（含 `archived/`），card id 在 scope 内唯一。
 - scope id 是目录名与 `scope.yaml` 中 `id` 的值；card id 是文件名与 `card.yaml` 中 `id` 的值。
 - 标题可以修改，id 不可修改。重命名需要新建对象并迁移引用，v1 不提供。
@@ -124,7 +124,7 @@ notes:
 
 ## 状态
 
-状态是写明的标签；插件只校验取值，不校验迁移顺序。UI 与工具都可以更改状态。
+状态是写明的标签；插件只校验取值，不校验迁移顺序。UI 与 `card_update` 都可以更改卡片状态；scope 状态只由 UI 更改。
 
 ### Scope
 
@@ -151,28 +151,22 @@ notes:
 
 ## 工具
 
-工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `note_get` 读取，`read` 仍可用于其它文件。`card_list` 例外：默认返回调度视图，`detail` 为 true 时才返回完整字段。
+工具名使用 snake_case。读取类工具返回 YAML 解析结果与 notes 索引；note 正文由 `note_get` 读取，`read` 仍可用于其它文件。`scope_get` 与 `card_get` 兼顾列表：不传 id 时返回列表。
 
 | 工具 | 作用 |
 |---|---|
-| `scope_list` | 列出 root 下的 scope 与状态 |
-| `scope_get` | 读取一个 scope 的字段与 notes 索引 |
-| `scope_create` | 新建 scope 目录与 `scope.yaml`；id 由 Host 生成 |
-| `scope_update` | 修改 scope 字段，包括状态 |
-| `scope_archive` | 把 scope 目录移动到 `archived/`；只要求 scope 状态为 `done` 或 `abandoned`，卡片状态不影响归档；不改写 `state` |
-| `scope_delete` | 删除 `archived/` 下的 scope 及其 `cards/` 与 `notes/`；其他 scope 不受影响 |
-| `card_list` | 列出一个 scope 的卡片调度视图（id、标题、状态、ready、blocked、depends-on），可按键状态过滤与限条数；正文与 notes 索引用 `card_get` |
-| `card_get` | 读取一张卡的字段与 notes 索引 |
+| `scope_get` | 传 `scope` 读取一个 scope 的字段与 notes 索引；不传时列出 root 下的 scope 与状态（含归档） |
+| `card_get` | 传 `card` 读取一张卡的字段与 notes 索引；不传时列出该 scope 的卡片调度视图（id、标题、状态、ready、blocked、depends-on），可按状态过滤与限条数，`detail` 为 true 时返回完整字段 |
 | `card_create` | 新建卡片并校验 `depends-on`；id 由 Host 生成 |
 | `card_update` | 修改卡片字段、状态与 `depends-on` |
-| `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖；拆出的卡 id 由 Host 生成 |
+| `card_split` | 把一张卡拆成多张，保持 DAG 并重定向下游依赖；拆出的卡 id 由 Host 生成，原卡置为 `dropped` |
 | `note_write` | 写入 note 正文文件并在 scope 或 card 上增加引用 |
 | `note_get` | 按 scope 与文件名读取被引用的 note 正文，返回 owner 与绝对路径；拒绝越权文件名、未引用文件与缺失文件 |
 | `scope_doc` | 读取插件内置文档；topic 为 `notes`、`format` 或 `workflow`，不传返回目录 |
-| `scope_config` | 无参数只读；带 root 时校验必须是已存在目录，并通过 configEditor 持久化到 profile 配置 |
-| `scope_doctor` | 校验 root 下的结构与引用，返回带文件路径的错误 |
 
-依赖边通过 `card_create` / `card_update` 的 `depends-on` 字段维护；`card_split` 会重定向下游边并保持无环、无悬空。
+依赖边通过 `card_create` / `card_update` 的 `depends-on` 字段维护；图必须无环、无悬空。拆卡用 `card_split` 一次完成：建出新卡、把所有下游依赖改到新卡、原卡置为 `dropped`；写盘前做全图依赖与成环校验，校验失败时不写任何文件。
+
+scope 生命周期与配置不开放给 agent：新建、改状态、归档、删除 scope 与设置 root 只走 UI。UI 的写操作与 `card_create` / `card_update` / `note_write` 写同一批文件。
 
 ## 人的干预
 
@@ -181,13 +175,13 @@ notes:
 - 阻塞当前卡的新卡，放在当前卡的上游；
 - 当前卡的后续工作，放在下游。
 
-人可以在任何时候修改任何字段、状态或 notes，也可以通过 UI 执行同一操作。插件不区分“仅人”与“允许 agent”的动作；哪些操作需要先问用户，由静态约定段与人的习惯决定。
+人可以在任何时候修改任何字段、状态或 notes，也可以直接编辑文件；插件不区分操作来源。
 
 卡片的重入信息以 notes 为准。人结束一段工作前，应把决策、读过的文件、commit、未决问题与下一步写进 notes；插件不保存会话副本。
 
 ### 人工确认
 
-工具不区分“仅人”与“允许 agent”的动作；确认点由静态约定段与 `GUIDE.md` 的 `workflow` 节承载。默认约定：
+agent 工具的边界见“工具”节。确认点由静态约定段与 `GUIDE.md` 的 `workflow` 节承载。默认约定：
 
 - 卡片状态由人推进，agent 只写开工这一步：开工时把卡片从 `todo` 置为 `doing`；卡片已是 `doing` 就保持不动，处于 `review`、`done`、`dropped` 时先问人。完成后不置 `review` 或 `done`，只停下回报改动、证据与风险；人对照 `description` 判断，自己把卡片推进到下一个状态。确认没有任何自动判据。
 - 一条用户指令默认只推进一张卡。“从 X 开始”表示把 X 做完并回报；“继续”表示推进下一张；只有人明确说“不用确认”“一路做完”时才允许连续推进。
@@ -207,21 +201,15 @@ notes:
 ```text
 ## Scope Graph
 
-本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，note 正文用 note_get 读取。也可以直接编辑文件，改完用 scope_doctor 校验；格式细节见 scope_doc()。
+本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，笔记正文用 note_write / note_get 读写；格式与写作规则见 scope_doc()。
 
-工具：
-- 读：scope_list、scope_get、card_list（调度视图：id／标题／状态／依赖）、card_get（单卡正文与 notes 索引）、note_get（note 正文）、scope_doc
-- 写：scope_create、scope_update、scope_archive、scope_delete、card_create、card_update、card_split、note_write
-- 校验：scope_doctor
-- 配置：scope_config（无参数读取；带 root 是写入，必须指向已存在目录）
-依赖边用 card_update 的 depends-on 字段补。
-
-规则：
+- 读用 scope_get / card_get / note_get；写卡片用 card_create / card_update，写笔记用 note_write。scope 的新建、改状态、归档、删除与 root 配置只走 UI，不要用文件操作代替。
+- scope_get 不传 scope 即列出全部 scope；card_get 不传 card 即列出调度视图（id／标题／状态／ready／blocked／依赖），要看单卡正文再传 card 取。
+- 依赖边用 card_update 的 depends-on 字段补；拆卡用 card_split，它会重定向下游并把原卡置为 dropped。
 - 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
-- card_list 只给调度视图（id／标题／状态／ready／blocked／依赖），不含 description 与 notes 索引；要看正文用 card_get 单卡取，不要为了读正文拉整张表。
 - 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
 - state 只在开工时写：把卡片从 todo 置为 doing（已是 doing 就不动），完成不改状态，回报改动、证据与风险并停下；一次只推进一张卡，细节见 scope_doc('workflow')。
-- 新发现当场 card_create 或 card_split，并补依赖边：阻塞当前卡的放上游，后续工作放下游。
+- 新发现当场 card_create 并补依赖边：阻塞当前卡的放上游，后续工作放下游。
 - 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
 - 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
 - scope id 与 card id 在创建时生成，不可改；改标题不动 id。
@@ -255,7 +243,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 左侧栏条目位于“插件”与“自动化任务”之间，标题固定为 `dsh-scope-graph`；点击条目把主区切换到 scope 面板。条目与主面板使用同一个 id。
 - 面板占满主区，读取 root 下的全部 scope，不绑定单个会话；没有打开会话时也能用。
 - 插件声明注入 `slots`，不注册 better-sidebar 标签页，也不调用它的服务。
-- 面板包含：scope 列表（活跃与归档）、卡片图、卡片详情、notes 索引与链接、`scope_doctor` 错误、未配置 root 时的目录选择入口。卡片图有依赖与状态两个视图；依赖视图里活跃卡是完整卡，`done` 与 `dropped` 收成压缩史行；状态视图只放 `todo`、`doing`、`review`，已完结收进折叠区；不出现“层”概念与基于层的入口。
+- 面板包含：scope 列表（活跃与归档）、卡片图、卡片详情、notes 索引与链接、校验错误、未配置 root 时的目录选择入口。卡片图有依赖与状态两个视图；依赖视图里活跃卡是完整卡，`done` 与 `dropped` 收成压缩史行；状态视图只放 `todo`、`doing`、`review`，已完结收进折叠区；不出现“层”概念与基于层的入口。
 - 点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件；服务端只允许打开 root 内的普通文件，越界或不存在时报错且不启动应用。
 - scope 头部同时提供“写 note”与“新建卡片”：前者写 scope 级 note，后者是无依赖新建入口；卡片图的空态里也有同一个新建入口。
 - `review` 状态的卡片在详情标题行显示“确认完成”动作（对勾图标 + 文字），点击后置为 `done`；scope 头部显示待确认卡片数量。
@@ -283,7 +271,7 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 
 ## 校验
 
-`scope_doctor` 与 UI 使用同一套校验。校验只读，不自动修复，不覆盖文件。
+校验报告与 UI 使用同一套规则。校验只读，不自动修复，不覆盖文件。
 
 - YAML 可解析，`version` 受支持。
 - 必填字段齐全，类型正确；未知字段作为警告报告。
@@ -309,18 +297,18 @@ ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
 - 运行时依赖仅 `yaml` 解析库；Host 半以普通 JavaScript 交付，无需构建；客户端源码在 `client/`（ES Module + JSX），用 esbuild 的 automatic runtime 打成单个 `dist/client.js`（`react` 与 `react/jsx-runtime` 由宿主提供，构建脚本为 `scripts/build.mjs`）。
 - Windows 优先，路径处理兼容 macOS 与 Linux。
 - 卸载插件后，root 下的文件保持可读；插件不删除用户数据。
-- 1000 张卡片以内，列表、依赖视图与 `scope_doctor` 保持可用。
+- 1000 张卡片以内，列表、依赖视图与校验报告保持可用。
 
 ## 验收标准
 
 1. 在空目录配置 root，创建一个 scope、5 张卡与 3 条依赖边；重启 DSH 后 UI 与文件一致。
 2. 在会话 A 创建卡片，在会话 B 读取同一张卡并继续；卡上没有会话记录，notes 足以恢复上下文。
-3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；不存在 inbox。
-4. 手工编辑 YAML 后运行 `scope_doctor`，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
+3. 执行中发现问题，调用 `card_create` 或 `card_split` 并补边；图仍无环、无悬空；会成环的拆法被拒绝且不写文件；不存在 inbox。
+4. 手工编辑 YAML 后在 UI 中运行校验，合法修改通过；非法修改报出文件路径且原文件未被覆盖。
 5. scope 状态为 `done` 或 `abandoned` 后即可归档，与卡片状态无关（`abandoned` 的 scope 可以带着未完结卡片归档）；归档只改目录位置，不改 `state`；卡片没有归档状态。
 6. 左侧栏出现 `dsh-scope-graph` 条目，点击后主区显示 scope 与卡片；未安装 better-sidebar 时条目与面板照常可用，宿主正常启动；点击带文件的 note 或校验报告里的文件路径时，用系统默认关联应用打开对应文件，root 之外的文件被拒绝。
-7. `scope_config` 能读回 root；设置不存在的路径或文件路径时拒绝且配置不变；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
-8. UI 与工具并发写同一文件时，冲突被报告，没有静默覆盖。
+7. UI 设置 root 后能读回；设置不存在的路径或文件路径时拒绝且配置不变；已配置 root 时静态约定段出现；未配置时不出现；不存在全局索引段；`scope_doc('notes')` 返回 notes 标准；`scope_doc('workflow')` 返回人工确认规则。
+8. UI 与卡片工具并发写同一文件时，冲突被报告，没有静默覆盖。
 9. 按 `workflow` 约定执行：一张卡开工置 `doing`，做完只回报、不改卡片状态，人自己推进；未确认不推进下游。
 10. 已归档 scope 可删除，`cards/` 与 `notes/` 一并移除；未归档 scope 的删除请求被拒绝。
 11. 新建 scope 与卡片不输入 id；生成的 id 形如 `s-4f2a9c`、`c-81b7de`，同一 root 内不重复；UI 建完自动选中新对象。
