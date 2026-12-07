@@ -7,20 +7,11 @@ import { ScopeGraphError, assertRoot, doctor, readState, rootOf } from './lib/st
 
 export const inject = ['tools', 'systemPrompt']
 
-const CONVENTIONS = `## Scope Graph
+const CONVENTIONS = `## dsh-scope-graph
 
-本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，笔记正文用 note_write / note_get 读写；格式与写作规则见 scope_doc()。
+这是 DSH 插件，管理跨会话的工作：scope 是可独立收敛的工作单元，卡片是其中的最小可验收步骤，人和 agent 读写同一批 YAML 与 Markdown 文件。
 
-- 读用 scope_get / card_get / note_get；写卡片用 card_create / card_update，写笔记用 note_write。scope 的新建、改状态、归档、删除与 root 配置只走 UI，不要用文件操作代替。
-- scope_get 不传 scope 即列出全部 scope；card_get 不传 card 即列出调度视图（id／标题／状态／ready／blocked／依赖），要看单卡正文再传 card 取。
-- 依赖边用 card_update 的 depends-on 字段补；拆卡用 card_split，它会重定向下游并把原卡置为 dropped。
-- 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
-- 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
-- state 只在开工时写：把卡片从 todo 置为 doing（已是 doing 就不动），完成不改状态，回报改动、证据与风险并停下；一次只推进一张卡，细节见 scope_doc('workflow')。
-- 新发现当场 card_create 并补依赖边：阻塞当前卡的放上游，后续工作放下游。
-- 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
-- 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
-- scope id 与 card id 在创建时生成，不可改；改标题不动 id。`
+这些文件位于插件设置的 root 目录。scope 的新建、归档、删除走 UI；卡片与笔记用 scope_get / card_get / card_create / card_update / note_write 等工具读写，不要用文件操作绕开它们。推进卡片或写 notes 前先读 scope_doc。`
 
 function json(res, status, body) {
   res.writeHead(status, {

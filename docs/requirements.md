@@ -36,7 +36,7 @@ dsh-scope-graph 是 DeepSeek Harness（DSH）的插件：为一个在插件设�
 5. 卡片状态与依赖解耦：`depends-on` 只用于展示与派生 `blocked` / `ready`，不限制任何状态迁移，丢弃卡片也不检查下游。
 6. `notes.file` 必须位于本 scope 的 `notes/` 下、是扁平 `.md` 文件名且存在；同一文件最多被一条 note 引用。
 7. 结构校验失败时插件不覆盖文件，保留原内容并报告错误。
-8. 插件不校验操作者身份。agent 工具只覆盖读、建卡、改卡与笔记；scope 生命周期与 root 配置只走 UI。约定由静态约定段与 `scope_doc` 承载。
+8. 插件不校验操作者身份。agent 工具只覆盖读、建卡、改卡与笔记；scope 生命周期与 root 配置只走 UI。工具边界由静态约定段承载，其余约定由 `scope_doc` 承载。
 9. scope 归档前状态必须为 `done` 或 `abandoned`。
 
 ## 目录布局
@@ -183,14 +183,14 @@ scope 生命周期与配置不开放给 agent：新建、改状态、归档、�
 
 ### 人工确认
 
-agent 工具的边界见“工具”节。确认点由静态约定段与 `GUIDE.md` 的 `workflow` 节承载。默认约定：
+agent 工具的边界见“工具”节。确认点由 `GUIDE.md` 的 `workflow` 节承载。默认约定：
 
 - 卡片状态由人推进，agent 只写开工这一步：开工时把卡片从 `todo` 置为 `doing`；卡片已是 `doing` 就保持不动，处于 `review`、`done`、`dropped` 时先问人。完成后不置 `review` 或 `done`，只停下回报改动、证据与风险；人对照 `description` 判断，自己把卡片推进到下一个状态。确认没有任何自动判据。
 - 一条用户指令默认只推进一张卡。“从 X 开始”表示把 X 做完并回报；“继续”表示推进下一张；只有人明确说“不用确认”“一路做完”时才允许连续推进。
 - 新建 scope 或开始一轮优化前，先确认目标、范围与是否建卡；目标含糊时先问清，不替人推断方向，也不先做审计或计划再让人接受。
 - 提交的回复包含改动、证据、否掉的方案、下一张卡与风险；未确认前不触碰下游卡。
 - 写操作都要停下确认；只读检查不推进卡片，不设其他例外。
-- 静态约定段只放一行指针，完整规则以 `GUIDE.md` 的 `workflow` 节为唯一事实源。
+- 静态约定段不承载工作流规则，完整规则以 `GUIDE.md` 的 `workflow` 节为唯一事实源。
 
 ## 上下文
 
@@ -200,26 +200,19 @@ agent 工具的边界见“工具”节。确认点由静态约定段与 `GUIDE.
 
 注册为 system prompt section，order 约 3300，位于各工具守则之后、`TOOLS_SDK` 之前。仅在已配置 `root` 且工具已注册时渲染，否则返回空串。配置项 `prompt.conventions` 默认开启。
 
+标题用包名 `dsh-scope-graph`，避免与作为数据概念的 `scope` 同名。正文两段：第一段一句话说明插件是什么（DSH 插件，提供跨会话的 scope 与卡片管理），第二段写工具边界，即不许绕开工具改文件，并以一句指令指向 `scope_doc`；没有这句，`GUIDE.md` 的渐进式披露不会被触发。开工动作、状态推进与 notes 写法本身都不写进本段，完整规则以 `GUIDE.md` 为唯一事实源；工具参数的语义写进参数描述。
+
 ```text
-## Scope Graph
+## dsh-scope-graph
 
-本机启用了 scope-graph。数据在插件设置的 root 目录（不是当前会话的 cwd）：scope 与卡片是 YAML，笔记正文用 note_write / note_get 读写；格式与写作规则见 scope_doc()。
+这是 DSH 插件，管理跨会话的工作：scope 是可独立收敛的工作单元，卡片是其中的最小可验收步骤，人和 agent 读写同一批 YAML 与 Markdown 文件。
 
-- 读用 scope_get / card_get / note_get；写卡片用 card_create / card_update，写笔记用 note_write。scope 的新建、改状态、归档、删除与 root 配置只走 UI，不要用文件操作代替。
-- scope_get 不传 scope 即列出全部 scope；card_get 不传 card 即列出调度视图（id／标题／状态／ready／blocked／依赖），要看单卡正文再传 card 取。
-- 依赖边用 card_update 的 depends-on 字段补；拆卡用 card_split，它会重定向下游并把原卡置为 dropped。
-- 开工前先读当前 scope 与 card；卡可跨会话，重入信息以 card 的 notes 为准。
-- 新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。
-- state 只在开工时写：把卡片从 todo 置为 doing（已是 doing 就不动），完成不改状态，回报改动、证据与风险并停下；一次只推进一张卡，细节见 scope_doc('workflow')。
-- 新发现当场 card_create 并补依赖边：阻塞当前卡的放上游，后续工作放下游。
-- 读取 note 正文用 note_get，不要从 DSH 配置目录推导 scope root。
-- 写 notes 前先读 scope_doc('notes')；概要：一条一个事实，同一事实不写两处，正文放 notes/ 文件，YAML 只留一行索引。
-- scope id 与 card id 在创建时生成，不可改；改标题不动 id。
+这些文件位于插件设置的 root 目录。scope 的新建、归档、删除走 UI；卡片与笔记用 scope_get / card_get / card_create / card_update / note_write 等工具读写，不要用文件操作绕开它们。推进卡片或写 notes 前先读 scope_doc。
 ```
 
 ### 渐进式披露
 
-插件包内附 `GUIDE.md`，包含 `format`（文件格式与结构规则）、`notes`（notes 写作标准）与 `workflow`（人工确认与推进粒度）三节。`scope_doc(topic)` 读取对应正文；不传 topic 返回目录。静态约定段只保留摘要与指针。
+插件包内附 `GUIDE.md`，包含 `format`（文件格式与结构规则）、`notes`（notes 写作标准）与 `workflow`（人工确认与推进粒度）三节。`scope_doc(topic)` 读取对应正文；不传 topic 返回目录。静态约定段只说插件是什么、工具边界，并给出指向 `scope_doc` 的一句指令，不重复其中任何规则。
 
 notes 标准的核心：一条 note 只记一个当前事实；同一事实不写两处；决策保留“选了什么、为什么、否掉了什么”；不写变更叙事、时间戳与工具调用流水；事实被推翻时就地改写或删除。完整正文以 `GUIDE.md` 为唯一事实源。
 

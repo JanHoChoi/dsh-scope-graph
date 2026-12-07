@@ -48,22 +48,32 @@ test('scope_doc returns the workflow rules', async () => {
   assert.match(result.content, /先确认目标/)
 })
 
-test('static conventions mention direction confirmation', async () => {
-  const line = '新建 scope 或开始优化前先确认目标与范围；含糊先问，不替人定方向，不先替人做审计与计划。'
+async function conventionsText() {
   const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8')
   const requirementsText = await readFile(new URL('../docs/requirements.md', import.meta.url), 'utf8')
-  assert.ok(indexSource.includes(line))
-  assert.ok(requirementsText.includes(line))
-  assert.ok(indexSource.includes('读取 note 正文用 note_get'))
-  assert.ok(requirementsText.includes('读取 note 正文用 note_get'))
+  const block = indexSource.match(/const CONVENTIONS = `([\s\S]*?)`/)?.[1]
+  assert.ok(block, 'index.js 应包含 CONVENTIONS 常量')
+  return { block, requirementsText }
+}
+
+test('static conventions stay short and in sync', async () => {
+  const { block, requirementsText } = await conventionsText()
+  assert.ok(block.length <= 300, `约定段应保持精简，当前 ${block.length} 字符`)
+  assert.ok(block.split('\n').length <= 5, '约定段不应超过两段')
+  assert.ok(block.startsWith('## dsh-scope-graph'), '标题用包名，避免与 scope 概念同名')
+  assert.ok(block.includes('不要用文件操作绕开它们'))
+  assert.ok(requirementsText.includes(block.trim()), '需求文档应与实现使用同一段文本')
 })
 
-test('static conventions give agents only the doing step', async () => {
-  const line = 'state 只在开工时写：把卡片从 todo 置为 doing'
-  const indexSource = await readFile(new URL('../index.js', import.meta.url), 'utf8')
-  const requirementsText = await readFile(new URL('../docs/requirements.md', import.meta.url), 'utf8')
-  assert.ok(indexSource.includes(line))
-  assert.ok(requirementsText.includes(line))
+test('static conventions say what the plugin is and leave rules to the guide', async () => {
+  const { block } = await conventionsText()
+  assert.ok(block.includes('这是 DSH 插件'), '首句应说明这是 DSH 插件')
+  assert.ok(!block.includes('一张卡'), '推进粒度不进约定段')
+  assert.ok(block.includes('先读 scope_doc'), '必须给出 scope_doc 指令，否则渐进式披露不会触发')
+  assert.ok(!block.includes('状态'), '状态推进不进约定段')
+  const guide = await readFile(new URL('../GUIDE.md', import.meta.url), 'utf8')
+  assert.ok(guide.includes('开工时把卡片从 `todo` 置为 `doing`'))
+  assert.ok(guide.includes('一条用户指令默认只推进一张卡'))
 })
 
 test('scope_get without scope lists scopes', () => withRoot(async root => {
